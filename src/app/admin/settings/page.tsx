@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   Settings,
   Save,
@@ -12,7 +13,10 @@ import {
   Shield,
   RefreshCw,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  AlertTriangle,
+  Database,
+  ArrowRight
 } from "lucide-react";
 
 export default function SettingsPage() {
@@ -65,7 +69,28 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-5xl">
+      {/* Settings Section Sub-Navigation */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        <Link
+          href="/admin/settings"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-[#008CFF] text-white shadow-xs"
+        >
+          <Settings className="w-3.5 h-3.5" />
+          General Settings
+        </Link>
+        <Link
+          href="/admin/settings/system-reset"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition"
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          System Reset &amp; Data Management
+          <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] uppercase tracking-wider">
+            Danger Zone
+          </span>
+        </Link>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -231,6 +256,32 @@ export default function SettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* Danger Zone: System Reset & Data Management */}
+      <div className="bg-red-50/70 border-2 border-red-200 rounded-xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-[11px] font-extrabold uppercase tracking-wider">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Restricted Administrative Zone
+            </div>
+            <h2 className="text-lg font-extrabold text-red-950 flex items-center gap-2">
+              <Database className="w-5 h-5 text-red-600" />
+              System Reset &amp; Data Management Center
+            </h2>
+            <p className="text-xs text-red-800/90 max-w-2xl">
+              Permanently reset selected transactional data (Accounting, Sales, Purchases, Expenses, Inventory Stock, or Complete Business) with mandatory verified Excel backups, password reauthentication, and immutable audit logs. Product catalogue, images, prices, customer/supplier profiles, and settings are permanently protected.
+            </p>
+          </div>
+          <Link
+            href="/admin/settings/system-reset"
+            className="shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-sm transition"
+          >
+            Open Data Management Center
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

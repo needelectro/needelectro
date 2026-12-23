@@ -916,4 +916,78 @@ model Promotion {
   createdAt       DateTime @default(now())
 }
 
+// ==========================================
+// PERMANENT SYSTEM RESET & DATA MANAGEMENT
+// ==========================================
+
+model ResetBackup {
+  id                    String     @id @default(cuid())
+  backupCode            String     @unique
+  resetType             String
+  createdById           String
+  createdByEmail        String?
+  fileName              String
+  mimeType              String     @default("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+  fileSizeBytes         Int
+  checksumSha256        String
+  status                String     @default("PENDING") // PENDING, VERIFIED, FAILED
+  recordCountsJson      String
+  totalsJson            String
+  verificationJson      String?
+  totalRecords          Int        @default(0)
+  fileData              Bytes
+  isProtectedLastBackup Boolean    @default(true)
+  createdAt             DateTime   @default(now())
+
+  resetLogs             ResetLog[]
+
+  @@index([resetType, createdAt])
+  @@index([status])
+  @@map("reset_backups")
+}
+
+model ResetLog {
+  id                  String       @id @default(cuid())
+  resetCode           String       @unique
+  idempotencyKey      String       @unique
+  resetType           String
+  adminId             String
+  adminEmail          String?
+  adminRole           String?
+  backupId            String?
+  backup              ResetBackup? @relation(fields: [backupId], references: [id], onDelete: Restrict)
+  backupReference     String?
+  status              String       @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED, FAILED, PARTIAL
+  affectedTablesJson  String
+  deletedCountsJson   String
+  preservedCountsJson String?
+  progressStateJson   String?
+  verificationJson    String?
+  errorDetails        String?
+  ipAddress           String?
+  startedAt           DateTime     @default(now())
+  completedAt         DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@index([resetType, createdAt])
+  @@index([adminId])
+  @@index([status])
+  @@map("reset_logs")
+}
+
+model SystemResetLock {
+  id         String    @id @default("GLOBAL_RESET_LOCK")
+  isLocked   Boolean   @default(false)
+  resetId    String?
+  resetType  String?
+  lockedById String?
+  lockedAt   DateTime?
+  expiresAt  DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  @@map("system_reset_locks")
+}
+
+
 

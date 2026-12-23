@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyToken } from '@/lib/auth';
+import { assertNoActiveSystemReset } from '@/lib/systemReset/lock';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const resetBlock = await assertNoActiveSystemReset();
+    if (resetBlock) return resetBlock;
+
     const { id } = await params;
     const cookieStore = await cookies();
     const token = cookieStore.get('need_electro_token')?.value;
