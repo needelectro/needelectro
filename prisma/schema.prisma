@@ -916,4 +916,65 @@ model Promotion {
   createdAt       DateTime @default(now())
 }
 
+// ==========================================
+// PERMANENT SYSTEM RESET & DATA MANAGEMENT
+// ==========================================
+
+model ResetBackup {
+  id                String     @id @default(cuid())
+  backupCode        String     @unique // BKP-20261227-XXXX
+  resetType         String     // ACCOUNTING_RESET, SALES_HISTORY_RESET, PURCHASE_HISTORY_RESET, EXPENSE_HISTORY_RESET, INVENTORY_RESET, COMPLETE_BUSINESS_RESET
+  fileName          String
+  mimeType          String     @default("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+  fileSizeBytes     Int
+  sha256Checksum    String
+  fileDataBase64    String     @db.Text
+  affectedTables    String     @db.Text // JSON array of table names
+  recordCounts      String     @db.Text // JSON map of table -> exported row count
+  financialTotals   String     @db.Text // JSON map of financial summary totals
+  totalRecords      Int        @default(0)
+  verified          Boolean    @default(false)
+  verificationNotes String?
+  createdById       String
+  createdByName     String
+  createdAt         DateTime   @default(now())
+
+  resetLogs         ResetLog[]
+
+  @@index([resetType, createdAt])
+  @@index([createdAt])
+  @@map("reset_backups")
+}
+
+model ResetLog {
+  id                    String       @id @default(cuid())
+  resetId               String       @unique // RST-20261227-XXXX
+  idempotencyKey        String       @unique
+  resetType             String
+  adminId               String
+  adminName             String
+  adminEmail            String
+  status                String       @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED, FAILED
+  affectedTables        String       @db.Text // JSON array
+  deletedRecordCounts   String       @db.Text // JSON map of table -> deleted rows
+  updatedRecordCounts   String?      @db.Text // JSON map of table -> updated rows (e.g. stock zeroed)
+  preservedRecordCounts String?      @db.Text // JSON map of protected table -> preserved rows
+  backupId              String?
+  backup                ResetBackup? @relation(fields: [backupId], references: [id], onDelete: Restrict)
+  backupReference       String?
+  verificationResults   String?      @db.Text // JSON post-reset verification details
+  executionReport       String?      @db.Text // JSON permanent report
+  progressStep          String?
+  completedSteps        String?      @db.Text // JSON array for resumable execution
+  errorDetails          String?      @db.Text
+  ipAddress             String?
+  startedAt             DateTime     @default(now())
+  completedAt           DateTime?
+
+  @@index([resetType, startedAt])
+  @@index([adminId])
+  @@index([status])
+  @@map("reset_logs")
+}
+
 

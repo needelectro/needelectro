@@ -1,21 +1,21 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   Settings,
   Save,
   Building2,
-  Phone,
-  MapPin,
   Percent,
-  Truck,
-  Shield,
   RefreshCw,
   CheckCircle2,
-  AlertCircle
+  ShieldAlert,
+  ChevronRight,
 } from "lucide-react";
+import SystemResetCenter from "@/components/admin/SystemResetCenter";
 
 export default function SettingsPage() {
+  const [activeTab, setActiveTab] = useState<"general" | "system-reset">("general");
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -65,7 +65,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-6xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -83,15 +83,59 @@ export default function SettingsPage() {
               <CheckCircle2 className="w-4 h-4" /> Changes Saved
             </span>
           )}
-          <button
-            onClick={fetchSettings}
-            className="p-2 border border-slate-300 rounded-lg text-slate-700 bg-white hover:bg-slate-50 shadow-sm"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
+          {activeTab === "general" && (
+            <button
+              onClick={fetchSettings}
+              className="p-2 border border-slate-300 rounded-lg text-slate-700 bg-white hover:bg-slate-50 shadow-sm"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Settings Navigation Tabs: Clearly distinguish ordinary settings vs dangerous reset operations */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab("general")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            activeTab === "general"
+              ? "bg-slate-900 text-white shadow-xs"
+              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <Settings className="w-4 h-4" />
+          General Configuration
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("system-reset")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            activeTab === "system-reset"
+              ? "bg-red-600 text-white shadow-xs"
+              : "bg-red-50 border border-red-200 text-red-700 hover:bg-red-100"
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4" />
+          System Reset &amp; Data Management
+          <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-red-900/20">
+            Danger Zone
+          </span>
+        </button>
+
+        <Link
+          href="/admin/settings/system-reset"
+          className="ml-auto hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-red-600 transition"
+        >
+          Open Dedicated Reset Console <ChevronRight className="w-3.5 h-3.5" />
+        </Link>
+      </div>
+
+      {activeTab === "system-reset" ? (
+        <SystemResetCenter />
+      ) : (
       <form onSubmit={handleSave} className="space-y-6">
         {/* Brand & Organization Identity */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
@@ -231,6 +275,7 @@ export default function SettingsPage() {
           </button>
         </div>
       </form>
+      )}
     </div>
   );
 }

@@ -23,8 +23,11 @@
 dev.db
 dev.db-journal
 
-# Vercel deployment artifacts
+# Vercel & Cloudflare deployment artifacts
 .vercel
+.open-next
+.wrangler
+.dev.vars
 
 # TypeScript build info
 *.tsbuildinfo

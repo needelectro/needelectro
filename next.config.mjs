@@ -3,8 +3,9 @@ const nextConfig = {
   reactStrictMode: true,
   compress: true,
   poweredByHeader: false,
-  serverExternalPackages: ['@prisma/client', 'prisma'],
+  serverExternalPackages: ['prisma'],
   images: {
+    unoptimized: true,
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {

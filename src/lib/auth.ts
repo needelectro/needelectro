@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { UserSession } from '@/types';
+import type { UserSession } from '@/types';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'need_electro_default_secret_key_2026';
 

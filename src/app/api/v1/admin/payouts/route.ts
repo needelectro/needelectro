@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyToken } from '@/lib/auth';
+import { assertNoActiveResetLock } from '@/lib/systemReset/lock';
 
 export async function GET(req: NextRequest) {
   try {
@@ -38,6 +39,8 @@ export async function POST(req: NextRequest) {
     if (!session || (session.role !== 'SUPER_ADMIN' && session.role !== 'ADMIN' && session.role !== 'ACCOUNTANT')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
+
+    await assertNoActiveResetLock(prisma);
 
     const body = await req.json();
     const { payoutId, status: rawStatus, trxId: rawTrx, transactionRef, adminNotes } = body;

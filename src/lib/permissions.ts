@@ -47,6 +47,7 @@ export type AdminPermission =
   | 'reports:export'
   | 'staff:manage'
   | 'settings:write'
+  | 'system:reset'
   | 'audit:read';
 
 export type OperationalRole = AdminRole;
@@ -83,6 +84,7 @@ export const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
     'reports:view', 'reports:export',
     'staff:manage',
     'settings:write',
+    'system:reset',
     'audit:read',
   ],
   ADMIN: [
@@ -102,6 +104,7 @@ export const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
     'support:read', 'support:reply',
     'reports:view', 'reports:export',
     'settings:write',
+    'system:reset',
     'audit:read',
   ],
   OPERATIONS_MANAGER: [
