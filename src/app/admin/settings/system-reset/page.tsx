@@ -26,6 +26,8 @@ import {
   Flame,
 } from 'lucide-react';
 import ResetWorkflowModal from '@/components/admin/system-reset/ResetWorkflowModal';
+import { useAuth } from '@/lib/context/AuthContext';
+import { hasPermission } from '@/lib/permissions';
 import type {
   BackupSummary,
   ResetExecutionReport,
@@ -61,13 +63,27 @@ const OP_ICONS: Record<ResetOperationType, React.ComponentType<{ className?: str
   COMPLETE_BUSINESS_RESET: Flame,
 };
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function formatBytes(bytes: number | null | undefined): string {
+  const safeBytes = typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0 ? bytes : 0;
+  if (safeBytes < 1024) return `${safeBytes} B`;
+  if (safeBytes < 1024 * 1024) return `${(safeBytes / 1024).toFixed(1)} KB`;
+  return `${(safeBytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function safeParseJson(res: Response): Promise<Record<string, any> | null> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) return null;
+  try {
+    return (await res.json()) as Record<string, any>;
+  } catch {
+    return null;
+  }
 }
 
 export default function SystemResetManagementPage() {
+  const { user, isLoading: authLoading } = useAuth();
+  const canAccessReset = hasPermission(user, 'system:reset');
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [operations, setOperations] = useState<OverviewOperation[]>([]);
@@ -79,6 +95,7 @@ export default function SystemResetManagementPage() {
 
   const [selectedResetType, setSelectedResetType] = useState<ResetOperationType | null>(null);
   const [backingUpType, setBackingUpType] = useState<ResetOperationType | null>(null);
+  const [downloadingBackupId, setDownloadingBackupId] = useState<string | null>(null);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -86,10 +103,16 @@ export default function SystemResetManagementPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/v1/admin/system-reset', { cache: 'no-store' });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Failed to load System Reset & Data Management Center.');
+      const res = await fetch('/api/v1/admin/system-reset', {
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      const data = await safeParseJson(res);
+      if (!res.ok || !data?.success) {
+        setError(
+          data?.error ||
+            `Failed to load System Reset & Data Management Center (HTTP ${res.status}).`
+        );
         return;
       }
       setOperations(data.operations || []);
@@ -106,23 +129,29 @@ export default function SystemResetManagementPage() {
   }, []);
 
   useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
+    if (!authLoading && canAccessReset) {
+      loadOverview();
+    } else if (!authLoading && !canAccessReset) {
+      setLoading(false);
+    }
+  }, [authLoading, canAccessReset, loadOverview]);
 
   const handleQuickBackup = async (resetType: ResetOperationType) => {
+    if (activeLock?.isLocked) return;
     setBackingUpType(resetType);
     setToast(null);
     try {
       const res = await fetch('/api/v1/admin/system-reset/backup', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resetType }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      const data = await safeParseJson(res);
+      if (!res.ok || !data?.success) {
         setToast({
           type: 'error',
-          message: data.error || 'Backup generation failed.',
+          message: data?.error || `Backup generation failed (HTTP ${res.status}).`,
         });
         return;
       }
@@ -141,6 +170,64 @@ export default function SystemResetManagementPage() {
     }
   };
 
+  const handleDownloadBackup = async (backup: BackupSummary) => {
+    setDownloadingBackupId(backup.id);
+    setToast(null);
+    try {
+      const res = await fetch(`/api/v1/admin/system-reset/backups/${backup.id}/download`, {
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const errData = await safeParseJson(res);
+        setToast({
+          type: 'error',
+          message: errData?.error || `Failed to download backup (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = backup.fileName || `${backup.backupCode}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err?.message || 'Network error downloading backup file.',
+      });
+    } finally {
+      setDownloadingBackupId(null);
+    }
+  };
+
+  if (!authLoading && !canAccessReset) {
+    return (
+      <div className="p-6 max-w-2xl mx-auto">
+        <div className="bg-white rounded-2xl border border-red-200 p-6 text-center space-y-3 shadow-sm">
+          <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h1 className="text-base font-black text-slate-900">System Reset Access Denied</h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Your role does not hold the <code className="font-mono font-bold">system:reset</code> permission. Only authorized SUPER_ADMIN or ADMIN accounts can access this center.
+          </p>
+          <Link
+            href="/admin/settings"
+            prefetch={false}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Return to Settings
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       {/* Breadcrumb & Sub-Navigation */}
@@ -148,6 +235,7 @@ export default function SystemResetManagementPage() {
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
           <Link
             href="/admin/settings"
+            prefetch={false}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -229,10 +317,37 @@ export default function SystemResetManagementPage() {
         </div>
       )}
 
+      {activeLock?.isLocked && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              A system reset (<strong>{activeLock.resetType}</strong>) is currently active. New backups and reset operations are locked until it completes or the stale lock expires.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={loadOverview}
+            className="px-3 py-1.5 rounded-lg bg-amber-200/80 hover:bg-amber-200 text-amber-950 font-bold shrink-0 transition"
+          >
+            Check Status
+          </button>
+        </div>
+      )}
+
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 shrink-0" />
-          {error}
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            {error}
+          </span>
+          <button
+            type="button"
+            onClick={loadOverview}
+            className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shrink-0 transition"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -264,7 +379,7 @@ export default function SystemResetManagementPage() {
                 return (
                   <div
                     key={op.type}
-                    className={`bg-white rounded-2xl border-2 p-5 flex flex-col justify-between gap-4 shadow-xs transition hover:shadow-md ${
+                    className={`bg-white rounded-2xl border-2 p-5 flex flex-col justify-between gap-4 shadow-sm transition hover:shadow-md ${
                       isCritical ? 'border-red-300 bg-red-50/20' : 'border-slate-200 hover:border-red-200'
                     }`}
                   >
@@ -345,7 +460,7 @@ export default function SystemResetManagementPage() {
                       <button
                         type="button"
                         onClick={() => handleQuickBackup(op.type)}
-                        disabled={backingUpType === op.type}
+                        disabled={backingUpType === op.type || Boolean(activeLock?.isLocked)}
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold disabled:opacity-50 transition"
                       >
                         {backingUpType === op.type ? (
@@ -358,7 +473,8 @@ export default function SystemResetManagementPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedResetType(op.type)}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-white text-xs font-extrabold transition ${
+                        disabled={Boolean(activeLock?.isLocked)}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-white text-xs font-extrabold disabled:opacity-50 transition ${
                           isCritical
                             ? 'bg-red-700 hover:bg-red-800'
                             : 'bg-red-600 hover:bg-red-700'
@@ -375,7 +491,7 @@ export default function SystemResetManagementPage() {
           </section>
 
           {/* 2. PROTECTED DATA GUARANTEE */}
-          <section className="bg-white rounded-2xl border border-emerald-200 shadow-xs overflow-hidden">
+          <section className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
             <div className="px-5 py-3.5 bg-emerald-50/70 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <h2 className="text-sm font-extrabold text-emerald-950 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -406,7 +522,7 @@ export default function SystemResetManagementPage() {
           </section>
 
           {/* 3. BACKUP MANAGEMENT & AUTHORIZED DOWNLOADS */}
-          <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
@@ -462,19 +578,25 @@ export default function SystemResetManagementPage() {
                           {formatBytes(b.fileSizeBytes)}
                         </td>
                         <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500">
-                          {b.checksumSha256.slice(0, 12)}...
+                          {(b.checksumSha256 || '').slice(0, 12)}...
                         </td>
                         <td className="px-4 py-2.5 text-slate-500 text-[11px]">
                           {new Date(b.createdAt).toLocaleString()}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          <a
-                            href={`/api/v1/admin/system-reset/backups/${b.id}/download`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition"
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadBackup(b)}
+                            disabled={downloadingBackupId === b.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold disabled:opacity-50 transition"
                           >
-                            <Download className="w-3 h-3" />
+                            {downloadingBackupId === b.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Download className="w-3 h-3" />
+                            )}
                             .xlsx
-                          </a>
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -485,11 +607,15 @@ export default function SystemResetManagementPage() {
           </section>
 
           {/* 4. IMMUTABLE RESET HISTORY (reset_logs) */}
-          <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <History className="w-4 h-4 text-slate-700" />
-                Permanent Reset Audit History (`reset_logs`) ({history.length})
+                <span>Permanent Reset Audit History</span>
+                <code className="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-mono text-[11px] font-semibold">
+                  reset_logs
+                </code>
+                <span>({history.length})</span>
               </h2>
               <span className="text-[11px] font-semibold text-slate-500">
                 Immutable audit records &bull; Cannot be deleted through the reset interface

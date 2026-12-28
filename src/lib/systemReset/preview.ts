@@ -1,8 +1,8 @@
 import { prisma as defaultPrisma } from '@/lib/prisma';
-import { PROTECTED_DATA_MANIFEST, RESET_OPERATIONS } from './dependencyMap';
+import { RESET_OPERATIONS } from './dependencyMap';
 import { getLatestVerifiedBackup } from './backup';
 import { getActiveResetLock } from './lock';
-import { countStepRecords } from './queryHelpers';
+import { countProtectedTablesSummary, countStepRecords } from './queryHelpers';
 import { ResetOperationType, ResetPreviewPayload } from './types';
 
 export async function buildResetPreview(
@@ -34,19 +34,8 @@ export async function buildResetPreview(
     });
   }
 
-  // 2. Compute live preserved record counts across all protected tables
-  const preservedTableCounts = await Promise.all(
-    PROTECTED_DATA_MANIFEST.map(async (item) => {
-      const delegate = db[item.prismaModel];
-      const recordCount = delegate ? await delegate.count() : 0;
-      return {
-        table: item.table,
-        category: item.category,
-        recordCount,
-        protectionNote: item.protectionNote,
-      };
-    })
-  );
+  // 2. Compute live preserved record counts across all protected tables in 1 round-trip
+  const preservedTableCounts = await countProtectedTablesSummary(db);
 
   const totalPreservedRecords = preservedTableCounts.reduce(
     (sum, item) => sum + item.recordCount,

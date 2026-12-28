@@ -1,4 +1,58 @@
+import { PROTECTED_DATA_MANIFEST } from './dependencyMap';
 import { ResetStepDefinition } from './types';
+
+export interface ProtectedTableSummaryRow {
+  table: string;
+  category: string;
+  recordCount: number;
+  protectionNote: string;
+}
+
+/**
+ * Counts all permanently protected tables in a single PostgreSQL UNION ALL round-trip
+ * (avoiding 15 concurrent pooler queries on Cloudflare Workers / Supabase),
+ * with an automatic fallback to per-model Prisma counts for mock/non-Postgres clients.
+ */
+export async function countProtectedTablesSummary(
+  db: any
+): Promise<ProtectedTableSummaryRow[]> {
+  if (typeof db?.$queryRawUnsafe === 'function') {
+    try {
+      const unionSql = PROTECTED_DATA_MANIFEST.map(
+        (item) => `SELECT '${item.table}' AS "tableName", COUNT(*)::int AS "cnt" FROM "${item.table}"`
+      ).join(' UNION ALL ');
+      const rows = (await db.$queryRawUnsafe(unionSql)) as Array<{
+        tableName: string;
+        cnt: number | bigint | string;
+      }>;
+      const countMap = new Map<string, number>();
+      for (const r of rows || []) {
+        countMap.set(r.tableName, Number(r.cnt) || 0);
+      }
+      return PROTECTED_DATA_MANIFEST.map((item) => ({
+        table: item.table,
+        category: item.category,
+        recordCount: countMap.get(item.table) ?? 0,
+        protectionNote: item.protectionNote,
+      }));
+    } catch {
+      // Fallback to individual Prisma delegate counts below
+    }
+  }
+
+  return Promise.all(
+    PROTECTED_DATA_MANIFEST.map(async (item) => {
+      const delegate = db[item.prismaModel];
+      const recordCount = delegate ? await delegate.count() : 0;
+      return {
+        table: item.table,
+        category: item.category,
+        recordCount,
+        protectionNote: item.protectionNote,
+      };
+    })
+  );
+}
 
 /**
  * Single source of truth for step-specific Prisma `where` clauses.

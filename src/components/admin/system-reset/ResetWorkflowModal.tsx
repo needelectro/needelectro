@@ -38,10 +38,21 @@ function createIdempotencyKey(resetType: ResetOperationType): string {
   return `reset-${resetType.toLowerCase()}-${rand}`;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function formatBytes(bytes: number | null | undefined): string {
+  const safeBytes = typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0 ? bytes : 0;
+  if (safeBytes < 1024) return `${safeBytes} B`;
+  if (safeBytes < 1024 * 1024) return `${(safeBytes / 1024).toFixed(1)} KB`;
+  return `${(safeBytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function safeParseJson(res: Response): Promise<Record<string, any> | null> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) return null;
+  try {
+    return (await res.json()) as Record<string, any>;
+  } catch {
+    return null;
+  }
 }
 
 export default function ResetWorkflowModal({
@@ -55,6 +66,7 @@ export default function ResetWorkflowModal({
   const [preview, setPreview] = useState<ResetPreviewPayload | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(true);
   const [generatingBackup, setGeneratingBackup] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [activeBackup, setActiveBackup] = useState<BackupSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,18 +85,17 @@ export default function ResetWorkflowModal({
     try {
       const res = await fetch('/api/v1/admin/system-reset/preview', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resetType }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Failed to load reset preview.');
+      const data = await safeParseJson(res);
+      if (!res.ok || !data?.success) {
+        setError(data?.error || `Failed to load reset preview (HTTP ${res.status}).`);
         return;
       }
       setPreview(data.preview);
-      if (data.preview.latestVerifiedBackup && !activeBackup) {
-        setActiveBackup(data.preview.latestVerifiedBackup);
-      }
+      setActiveBackup((prev) => prev || data.preview.latestVerifiedBackup || null);
     } catch (err: any) {
       setError(err?.message || 'Network error while loading preview.');
     } finally {
@@ -103,13 +114,14 @@ export default function ResetWorkflowModal({
     try {
       const res = await fetch('/api/v1/admin/system-reset/backup', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resetType }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Backup generation or verification failed.');
-        if (data.backup) setActiveBackup(data.backup);
+      const data = await safeParseJson(res);
+      if (!res.ok || !data?.success) {
+        setError(data?.error || `Backup generation or verification failed (HTTP ${res.status}).`);
+        if (data?.backup) setActiveBackup(data.backup);
         return;
       }
       setActiveBackup(data.backup);
@@ -118,6 +130,35 @@ export default function ResetWorkflowModal({
       setError(err?.message || 'Network error while generating backup.');
     } finally {
       setGeneratingBackup(false);
+    }
+  };
+
+  const handleDownloadActiveBackup = async () => {
+    if (!activeBackup) return;
+    setDownloadingBackup(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/admin/system-reset/backups/${activeBackup.id}/download`, {
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const errData = await safeParseJson(res);
+        setError(errData?.error || `Failed to download backup (HTTP ${res.status}).`);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = activeBackup.fileName || `${activeBackup.backupCode}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setError(err?.message || 'Network error while downloading backup.');
+    } finally {
+      setDownloadingBackup(false);
     }
   };
 
@@ -146,6 +187,7 @@ export default function ResetWorkflowModal({
     try {
       const res = await fetch('/api/v1/admin/system-reset/execute', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           resetType,
@@ -155,18 +197,19 @@ export default function ResetWorkflowModal({
           idempotencyKey,
         }),
       });
-      const data = await res.json();
+      const data = await safeParseJson(res);
 
-      if (data.report) {
+      if (data?.report) {
         setReport(data.report);
       }
 
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Reset execution failed.');
-        setStep(data.report ? 'REPORT' : 'CONFIRM');
+      if (!res.ok || !data?.success) {
+        setError(data?.error || `Reset execution failed (HTTP ${res.status}).`);
+        setStep(data?.report ? 'REPORT' : 'CONFIRM');
         return;
       }
 
+      setPassword('');
       setStep('REPORT');
       onCompleted();
     } catch (err: any) {
@@ -178,7 +221,7 @@ export default function ResetWorkflowModal({
   const backupVerified = Boolean(activeBackup && activeBackup.status === 'VERIFIED');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto">
       <div className="bg-white rounded-2xl border-2 border-red-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-red-700 to-red-800 text-white flex items-center justify-between gap-4 shrink-0">
@@ -245,9 +288,20 @@ export default function ResetWorkflowModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-start gap-2.5">
-              <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-              <span>{error}</span>
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center justify-between gap-3">
+              <span className="flex items-start gap-2.5">
+                <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                <span>{error}</span>
+              </span>
+              {step === 'BACKUP_PREVIEW' && !preview && (
+                <button
+                  type="button"
+                  onClick={loadPreview}
+                  className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shrink-0 transition"
+                >
+                  Retry Preview
+                </button>
+              )}
             </div>
           )}
 
@@ -302,13 +356,19 @@ export default function ResetWorkflowModal({
 
                   <div className="flex items-center gap-2 shrink-0">
                     {backupVerified && activeBackup && (
-                      <a
-                        href={`/api/v1/admin/system-reset/backups/${activeBackup.id}/download`}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition"
+                      <button
+                        type="button"
+                        onClick={handleDownloadActiveBackup}
+                        disabled={downloadingBackup}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold disabled:opacity-50 transition"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        {downloadingBackup ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
                         Download .xlsx
-                      </a>
+                      </button>
                     )}
                     <button
                       type="button"
@@ -499,7 +559,7 @@ export default function ResetWorkflowModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your current admin password"
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                   />
                 </div>
 
@@ -514,7 +574,7 @@ export default function ResetWorkflowModal({
                     value={confirmationText}
                     onChange={(e) => setConfirmationText(e.target.value)}
                     placeholder={preview.definition.confirmationPhrase}
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:outline-hidden focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
                     Must match exactly:{' '}

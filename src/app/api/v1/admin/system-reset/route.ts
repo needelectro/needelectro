@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminAuth } from '@/lib/apiAuth';
 import {
-  PROTECTED_DATA_MANIFEST,
   RESET_OPERATION_LIST,
 } from '@/lib/systemReset/dependencyMap';
 import { listResetBackups } from '@/lib/systemReset/backup';
 import { listResetHistory } from '@/lib/systemReset/executor';
 import { getActiveResetLock } from '@/lib/systemReset/lock';
+import { countProtectedTablesSummary } from '@/lib/systemReset/queryHelpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,18 +20,7 @@ export async function GET(req: NextRequest) {
       getActiveResetLock(prisma),
       listResetHistory(50, prisma),
       listResetBackups(30, prisma),
-      Promise.all(
-        PROTECTED_DATA_MANIFEST.map(async (item) => {
-          const delegate = (prisma as any)[item.prismaModel];
-          const recordCount = delegate ? await delegate.count() : 0;
-          return {
-            table: item.table,
-            category: item.category,
-            recordCount,
-            protectionNote: item.protectionNote,
-          };
-        })
-      ),
+      countProtectedTablesSummary(prisma),
     ]);
 
     // Summarize verified backup availability per reset type
