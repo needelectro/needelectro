@@ -39,3 +39,7 @@ Thumbs.db
 .gemini/
 
 .vercel
+
+# Cloudflare OpenNext & Wrangler build artifacts
+.open-next/
+.wrangler/
