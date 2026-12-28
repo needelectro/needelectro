@@ -38,14 +38,14 @@ export const BUSINESS_CONFIG = {
   },
   showroom: {
     name: 'NEED ELECTRO Moulvibazar Showroom',
-    streetAddress: 'MR Plaza, Shop No: 4, Kusumbag',
+    streetAddress: 'MR Plaza, Shop No 4, Kusumbag, Madhubazar',
     locality: 'Moulvibazar',
     region: 'Sylhet',
     country: 'Bangladesh',
     countryCode: 'BD',
-    fullAddress: 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh',
-    mapQuery: 'MR+Plaza+Kusumbag+Moulvibazar+Bangladesh',
-    mapUrl: 'https://www.google.com/maps/search/?api=1&query=MR+Plaza+Kusumbag+Moulvibazar+Bangladesh',
+    fullAddress: 'MR Plaza, Shop No 4, Kusumbag, Madhubazar, Moulvibazar, Bangladesh',
+    mapQuery: 'MR+Plaza+Kusumbag+Madhubazar+Moulvibazar+Bangladesh',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=MR+Plaza+Kusumbag+Madhubazar+Moulvibazar+Bangladesh',
   },
   coverage: {
     nationwideDelivery: true,

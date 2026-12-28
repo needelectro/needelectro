@@ -31,10 +31,10 @@ export const revalidate = 120;
 export const metadata: Metadata = {
   title: {
     absolute:
-      'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Solutions in Bangladesh',
+      'NEED ELECTRO | Laptop, Computer, CCTV & Electrical Solutions in Moulvibazar',
   },
   description:
-    'Shop genuine new and used laptops, desktop computers, CCTV cameras, routers, and electrical products at NEED ELECTRO. Visit our Moulvibazar showroom (MR Plaza, Shop No: 4, Kusumbag) or order online with nationwide delivery across all 64 districts of Bangladesh.',
+    'Discover NEED ELECTRO in Moulvibazar for laptops, desktop computers, CCTV cameras, networking products, electrical solutions, software development and modern technology products.',
   alternates: {
     canonical: 'https://www.needelectro.store',
   },

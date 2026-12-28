@@ -114,7 +114,7 @@ test('Integrity: No outdated references to Shop No. 5 and verified Shop No: 4 sh
 
   const businessText = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/config/business.ts'), 'utf-8');
   assert.ok(
-    businessText.includes('MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh'),
-    'business.ts must contain the verified Shop No: 4 showroom address'
+    businessText.includes('MR Plaza, Shop No 4, Kusumbag, Madhubazar, Moulvibazar, Bangladesh'),
+    'business.ts must contain the verified Shop No 4 showroom address'
   );
 });
