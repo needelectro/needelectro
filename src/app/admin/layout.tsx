@@ -568,9 +568,35 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         )}
 
-        {/* MAIN ADMIN WORKSPACE */}
+        {/* MAIN ADMIN WORKSPACE — Strict Route-Level Permission Guard */}
         <main className="flex-1 overflow-y-auto min-w-0 bg-[#F4F6F8]">
-          {children}
+          {(() => {
+            const matchedRoute = SIDEBAR_ITEMS.find(
+              (item) => pathname === item.href || pathname?.startsWith(item.href + '/')
+            );
+            if (matchedRoute?.permission && !hasPermission(user, matchedRoute.permission)) {
+              return (
+                <div className="min-h-[60vh] flex items-center justify-center p-6">
+                  <div className="bg-white rounded-3xl border border-slate-200 p-8 max-w-md w-full text-center space-y-4 shadow-sm">
+                    <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+                      <ShieldAlert className="w-7 h-7" />
+                    </div>
+                    <h2 className="text-lg font-black text-slate-900">Access Denied</h2>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Your account does not have permission to access this module. Contact your administrator if you require access.
+                    </p>
+                    <Link
+                      href="/admin/dashboard"
+                      className="btn-primary text-xs py-2.5 px-5 inline-flex"
+                    >
+                      Return to Authorized Dashboard
+                    </Link>
+                  </div>
+                </div>
+              );
+            }
+            return children;
+          })()}
         </main>
       </div>
     </div>
