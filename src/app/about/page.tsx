@@ -8,9 +8,12 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'About NEED ELECTRO | Trusted Electrical & Technological Solutions – Moulvibazar',
+  title: 'About NEED ELECTRO | Trusted Electrical and Technological Solutions',
   description:
-    'NEED ELECTRO provides expert electrical services, technology products, and verified technicians across Moulvibazar, Bangladesh.',
+    'NEED ELECTRO is a trusted electronics, laptop, computer, CCTV, and electrical solutions platform based at MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, serving all 64 districts of Bangladesh.',
+  alternates: {
+    canonical: 'https://www.needelectro.store/about',
+  },
 };
 
 const STATS = [
@@ -102,7 +105,7 @@ export default function AboutPage() {
           <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-300 pt-2">
             <span className="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/15">
               <MapPin className="w-3.5 h-3.5 text-brand-400" />
-              Moulvibazar, Bangladesh
+              MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh
             </span>
             <span className="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/15">
               <Phone className="w-3.5 h-3.5 text-brand-400" />
@@ -191,7 +194,7 @@ export default function AboutPage() {
             <h2 className="text-2xl font-black text-slate-900">Operations & Nationwide Service</h2>
             <div className="space-y-4">
               {[
-                { icon: MapPin, label: 'Registered Office', value: 'Moulvibazar, Bangladesh (Serving all 64 districts nationwide)' },
+                { icon: MapPin, label: 'Physical Showroom', value: 'MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh' },
                 { icon: Phone, label: 'Helpline', value: '01733 983752' },
                 { icon: Mail, label: 'Email', value: 'needelectro23@gmail.com' },
                 { icon: Globe, label: 'Website', value: 'www.needelectro.store' },

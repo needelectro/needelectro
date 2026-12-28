@@ -40,10 +40,8 @@ test('Categories Directory: Page exists and provides hierarchical product & serv
   assert.ok(fs.existsSync(categoriesPath), 'categories/page.tsx must exist');
 
   const content = fs.readFileSync(categoriesPath, 'utf-8');
-  assert.ok(content.includes('Laptops & Computers'), 'Categories page must include Laptops & Computers');
-  assert.ok(content.includes('CCTV & Surveillance'), 'Categories page must include CCTV & Surveillance');
-  assert.ok(content.includes('Networking & Connectivity'), 'Categories page must include Networking');
-  assert.ok(content.includes('Electrical & Smart Devices'), 'Categories page must include Electrical');
+  assert.ok(content.includes('OFFICIAL_PRODUCT_CATEGORIES'), 'Categories page must render the 24 official product categories');
+  assert.ok(content.includes('/category/${cat.slug}'), 'Categories page must link to dedicated category pages');
   assert.ok(content.includes('Complete House & Building Wiring'), 'Categories page must include Professional Services');
 });
 
@@ -93,7 +91,7 @@ test('Product Card: Responsive 2-column mobile layout, genuine discount and wish
   assert.ok(content.includes('en-BD'), 'ProductCard must format currency according to Bangladesh locale');
 });
 
-test('Integrity: No outdated references to MR Plaza or Shop No. 5 in active source or configuration', () => {
+test('Integrity: No outdated references to Shop No. 5 and verified Shop No: 4 showroom address', () => {
   const filesToCheck = [
     'README.md',
     'src/lib/config/business.ts',
@@ -108,9 +106,15 @@ test('Integrity: No outdated references to MR Plaza or Shop No. 5 in active sour
     if (fs.existsSync(fullPath)) {
       const text = fs.readFileSync(fullPath, 'utf-8');
       assert.ok(
-        !text.includes('MR Plaza') && !text.includes('Shop #5') && !text.includes('Shop No. 5'),
-        `File ${relPath} must not contain outdated MR Plaza or Shop No. 5 references`
+        !/shop\s*(no\.?|#|:)?\s*5\b/i.test(text),
+        `File ${relPath} must not contain outdated Shop No. 5 references`
       );
     }
   }
+
+  const businessText = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/config/business.ts'), 'utf-8');
+  assert.ok(
+    businessText.includes('MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh'),
+    'business.ts must contain the verified Shop No: 4 showroom address'
+  );
 });

@@ -11,10 +11,12 @@ import {
 export default function AdminInventoryPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [movements, setMovements] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   // Adjustment Modal
   const [showAdjustModal, setShowAdjustModal] = useState(false);
@@ -27,16 +29,18 @@ export default function AdminInventoryPage() {
 
   useEffect(() => {
     loadInventory();
-  }, [filter]);
+  }, [filter, selectedCategory]);
 
   const loadInventory = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/admin/inventory?filter=${filter}`);
+      const catParam = selectedCategory !== 'all' ? `&category=${encodeURIComponent(selectedCategory)}` : '';
+      const res = await fetch(`/api/v1/admin/inventory?filter=${filter}${catParam}`);
       if (res.ok) {
         const data = await res.json();
         setProducts(data.products || []);
         setMovements(data.movements || []);
+        setCategories(data.categories || []);
         setStats(data.stats || null);
       }
     } catch (e) {
@@ -142,7 +146,20 @@ export default function AdminInventoryPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter inventory by category"
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-hidden focus:border-brand-500"
+          >
+            <option value="all">All 24 Categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </select>
           {(['all', 'low', 'out'] as const).map((mode) => (
             <button
               key={mode}

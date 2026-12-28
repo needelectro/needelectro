@@ -361,7 +361,7 @@ export default function AdminCategoriesPage() {
                   type="text"
                   value={form.slug}
                   onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                  placeholder="e.g. cctv-surveillance"
+                  placeholder="e.g. cctv-camera"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-slate-900 focus:outline-hidden"
                 />
               </div>

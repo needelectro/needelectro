@@ -20,20 +20,21 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.needelectro.store'),
   title: {
-    default: 'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Services in Bangladesh',
+    default: 'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Solutions in Bangladesh',
     template: '%s | NEED ELECTRO',
   },
   description:
-    'Shop laptops, computers, CCTV cameras, networking devices and electrical products at NEED ELECTRO. Explore electrical installation, electrician booking, repairs and technology services across Bangladesh.',
+    'Shop genuine new and used laptops, desktop computers, CCTV cameras, routers, and electrical products at NEED ELECTRO. Visit our Moulvibazar showroom (MR Plaza, Shop No: 4, Kusumbag) or order online with nationwide delivery across Bangladesh.',
   keywords: [
     'laptop price in bangladesh',
-    'computer shop bangladesh',
+    'best laptop shop in bangladesh',
+    'laptop shop in moulvibazar',
+    'computer shop in moulvibazar',
+    'used laptop price in bangladesh',
+    'hp laptop price in bangladesh',
+    'dell laptop price in bangladesh',
     'cctv camera price in bangladesh',
-    'cctv installation service',
-    'electrician service bangladesh',
-    'electrical repair service',
     'router price in bangladesh',
-    'wifi installation service',
     'need electro',
     'amdads group',
   ],
@@ -55,9 +56,9 @@ export const metadata: Metadata = {
     title: 'NEED ELECTRO',
   },
   openGraph: {
-    title: 'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Services in Bangladesh',
+    title: 'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Solutions in Bangladesh',
     description:
-      'Shop laptops, computers, CCTV cameras, networking devices and electrical products at NEED ELECTRO. Explore electrical installation, electrician booking, repairs and technology services across Bangladesh.',
+      'Shop genuine new and used laptops, desktop computers, CCTV cameras, routers, and electrical products at NEED ELECTRO. Moulvibazar showroom & nationwide delivery across Bangladesh.',
     url: 'https://www.needelectro.store',
     siteName: 'NEED ELECTRO',
     images: [
@@ -65,17 +66,17 @@ export const metadata: Metadata = {
         url: '/brand/needelectro-logo.png',
         width: 1132,
         height: 570,
-        alt: 'NEED ELECTRO Logo',
+        alt: 'NEED ELECTRO — Trusted Electrical and Technological Solutions',
       },
     ],
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Services in Bangladesh',
+    title: 'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Solutions in Bangladesh',
     description:
-      'Shop laptops, computers, CCTV cameras, networking devices and electrical products at NEED ELECTRO across Bangladesh.',
+      'Shop genuine laptops, computers, CCTV cameras, routers, and electrical products at NEED ELECTRO across Bangladesh.',
     images: ['/brand/needelectro-logo.png'],
   },
 };
@@ -135,6 +136,7 @@ export default function RootLayout({
               },
               address: {
                 '@type': 'PostalAddress',
+                streetAddress: 'MR Plaza, Shop No: 4, Kusumbag',
                 addressLocality: 'Moulvibazar',
                 addressRegion: 'Sylhet',
                 addressCountry: 'BD',

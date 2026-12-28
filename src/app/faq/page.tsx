@@ -5,8 +5,11 @@ import { Zap, Phone } from 'lucide-react';
 import { FAQItem } from './FAQAccordion';
 
 export const metadata: Metadata = {
-  title: 'FAQ | NEED ELECTRO – Frequently Asked Questions',
-  description: 'Find answers to common questions about NEED ELECTRO services, bookings, products, warranty, payments, and technician registration.',
+  title: 'FAQ — Frequently Asked Questions | NEED ELECTRO',
+  description: 'Verified answers about NEED ELECTRO laptops, computers, CCTV, Moulvibazar showroom address, nationwide Bangladesh delivery, EMI, warranty, and technical services.',
+  alternates: {
+    canonical: 'https://www.needelectro.store/faq',
+  },
 };
 
 const FAQ_SECTIONS = [
@@ -45,24 +48,28 @@ const FAQ_SECTIONS = [
     icon: '📦',
     faqs: [
       {
+        q: 'Where is NEED ELECTRO located?',
+        a: 'Our physical showroom is located at MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh. We also deliver products online across all 64 districts of Bangladesh.',
+      },
+      {
         q: 'What products does NEED ELECTRO sell?',
-        a: 'We sell laptops, desktop computers, accessories, CCTV kits, networking equipment, electrical components, smart devices, IPS/inverter units, and related technology products — all sourced from verified suppliers.',
+        a: 'We sell new and used laptops, desktop computers, computer accessories, CCTV and IP cameras, networking devices and routers, electrical products, IPS/inverter units, and smart gadgets.',
+      },
+      {
+        q: 'Does NEED ELECTRO deliver laptops and electronics nationwide?',
+        a: 'Yes. We offer nationwide courier delivery across all 64 districts of Bangladesh. Delivery inside Moulvibazar takes 24–48 hours (৳60, free on orders over ৳10,000), and delivery to other districts takes 3–5 business days (৳120, free on orders over ৳15,000).',
+      },
+      {
+        q: 'Does NEED ELECTRO offer laptop EMI?',
+        a: 'Installment (EMI) financing is available on eligible laptops and electronics through NEED ELECTRO showroom verification at MR Plaza, Shop No: 4, Kusumbag, Moulvibazar. Exact down payment, tenure (3–12 months), and applicable terms are shared transparently before confirmation.',
       },
       {
         q: 'How can I place an order?',
-        a: 'Browse the Shop, add products to your cart, and proceed through the checkout process. We support Cash on Delivery, bKash, Nagad, and card payments.',
-      },
-      {
-        q: 'What is the delivery area and charge?',
-        a: 'Free delivery within Moulvibazar Sadar for orders over ৳10,000. A ৳60 delivery charge applies for smaller orders. Contact us for delivery to other districts.',
-      },
-      {
-        q: 'How long does delivery take?',
-        a: 'Delivery within Moulvibazar Sadar is typically within 1–2 business days after payment confirmation. Remote areas may take longer.',
+        a: 'Browse the Shop, check specifications and live stock availability, add products to your cart, and complete checkout online. We support Cash on Delivery, bKash, Nagad, and card/bank payments.',
       },
       {
         q: 'Can I return a product?',
-        a: 'Products can be returned within 7 days of delivery if they are defective, damaged, or incorrect. Items must be unused and in original packaging. Contact support to initiate a return.',
+        a: 'Defective, damaged-on-arrival, or incorrect items can be reported for return or replacement within 7 days of delivery in original packaging with invoice. Contact support at 01733 983752 to initiate a return.',
       },
     ],
   },
@@ -131,8 +138,27 @@ const FAQ_SECTIONS = [
 ];
 
 export default function FAQPage() {
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_SECTIONS.flatMap((section) =>
+      section.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.a,
+        },
+      }))
+    ),
+  };
+
   return (
     <div className="space-y-0">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
       {/* Hero */}
       <section className="bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 text-white py-14 px-4">
         <div className="max-w-4xl mx-auto text-center space-y-4">

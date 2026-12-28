@@ -267,9 +267,20 @@ export default async function DistrictLandingPage({ params }: PageProps) {
         </p>
         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-600 space-y-1">
           <div className="font-semibold text-slate-800">Important Customer Information:</div>
-          <div>&bull; NEED ELECTRO operates as a central online marketplace serving customers nationwide. We do not operate an unverified physical retail branch in {district.name}.</div>
+          {district.slug === 'moulvibazar' ? (
+            <div>
+              &bull; Visit our verified physical showroom at <strong>MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh</strong> for hands-on product inspection, direct pickup, and technical support.{' '}
+              <Link href="/moulvibazar-showroom" className="text-brand-600 font-semibold hover:underline">
+                View Showroom Details &rarr;
+              </Link>
+            </div>
+          ) : (
+            <div>
+              &bull; NEED ELECTRO&apos;s physical showroom is located in Moulvibazar (MR Plaza, Shop No: 4, Kusumbag). We serve customers in {district.name} via insured nationwide online courier delivery — we do not operate a separate physical branch in {district.name}.
+            </div>
+          )}
           <div>&bull; Physical products (Laptops, Desktops, CCTV, Routers, Electrical Supplies) are dispatched via courier with tracking and warranty registration.</div>
-          <div>&bull; For emergency electrical or technical queries, contact our customer helpdesk at 01733 983752.</div>
+          <div>&bull; For product or technical support queries, contact our customer helpdesk at 01733 983752.</div>
         </div>
       </div>
 

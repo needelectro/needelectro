@@ -17,12 +17,17 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const filter = searchParams.get('filter'); // 'low', 'out', 'all'
     const search = searchParams.get('search') || '';
+    const categorySlug = searchParams.get('category') || 'all';
 
     let whereClause: any = {};
     if (filter === 'low') {
       whereClause.stock = { gt: 0, lte: 5 };
     } else if (filter === 'out') {
       whereClause.stock = { lte: 0 };
+    }
+
+    if (categorySlug && categorySlug !== 'all') {
+      whereClause.category = { slug: categorySlug };
     }
 
     if (search) {
@@ -32,7 +37,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [products, movements, totalSkus, lowStockCount, outOfStockCount] = await Promise.all([
+    const [products, movements, totalSkus, lowStockCount, outOfStockCount, categories] = await Promise.all([
       prisma.product.findMany({
         where: whereClause,
         include: { category: true, brand: true },
@@ -46,6 +51,11 @@ export async function GET(req: NextRequest) {
       prisma.product.count(),
       prisma.product.count({ where: { stock: { gt: 0, lte: 5 } } }),
       prisma.product.count({ where: { stock: { lte: 0 } } }),
+      prisma.productCategory.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: 'asc' },
+        select: { id: true, name: true, slug: true, sortOrder: true },
+      }),
     ]);
 
     const totalValuation = products.reduce((sum: number, p: any) => sum + (p.price * Math.max(0, p.stock)), 0);
@@ -54,6 +64,7 @@ export async function GET(req: NextRequest) {
       success: true,
       products,
       movements,
+      categories,
       stats: {
         totalSkus,
         lowStockCount,

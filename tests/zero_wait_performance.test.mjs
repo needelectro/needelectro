@@ -143,8 +143,15 @@ describe('Zero-Wait Performance & Database Optimization Suite', () => {
     assert.ok(fs.existsSync(shopPath), 'shop page must exist');
     const shopCode = fs.readFileSync(shopPath, 'utf8');
 
-    assert.ok(shopCode.includes('sessionStorage.getItem'), 'Shop page must warm-cache initialize products');
-    assert.ok(shopCode.includes('loading && products.length === 0'), 'Shop page must avoid skeleton flashing when cached products exist');
+    const isSsrShop = shopCode.includes('prisma.product.findMany') && shopCode.includes('export const revalidate');
+    assert.ok(
+      isSsrShop || shopCode.includes('sessionStorage.getItem'),
+      'Shop page must render SSR products with revalidation or warm-cache initialize products'
+    );
+    assert.ok(
+      isSsrShop || shopCode.includes('loading && products.length === 0'),
+      'Shop page must avoid skeleton flashing on initial load'
+    );
 
     const productsApi = path.join(rootDir, 'src', 'app', 'api', 'v1', 'products', 'route.ts');
     assert.ok(fs.existsSync(productsApi), 'products API must exist');

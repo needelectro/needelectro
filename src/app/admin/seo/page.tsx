@@ -569,7 +569,7 @@ export default function AdminSeoPage() {
                 <div>
                   <h3 className="font-bold text-emerald-950">Verified Corporate Address Protection</h3>
                   <p className="text-emerald-800 leading-relaxed mt-0.5">
-                    All previous physical shop addresses have been completely removed across all code, metadata, footers, schema, and templates. Registered office is Moulvibazar, Bangladesh serving nationwide across all 64 districts.
+                    Verified physical showroom address is <strong>MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh</strong>, with nationwide online product delivery across all 64 districts.
                   </p>
                 </div>
               </div>

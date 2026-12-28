@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
 
     let data: any = {};
 
-    // 1. Products & Inventory Sync
+    // 1. Products & Inventory Sync (with standardized official category)
     if (entity === 'products' || entity === 'all') {
       data.products = await prisma.product.findMany({
         select: {
@@ -20,8 +20,19 @@ export async function GET(req: NextRequest) {
           stock: true,
           condition: true,
           warrantyPeriodMonths: true,
+          categoryId: true,
+          category: { select: { id: true, name: true, slug: true, sortOrder: true } },
           updatedAt: true,
         },
+      });
+    }
+
+    // 1b. Official 24 Product Categories Sync (for ERP & POS)
+    if (entity === 'categories' || entity === 'products' || entity === 'all') {
+      data.categories = await prisma.productCategory.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: 'asc' },
+        select: { id: true, name: true, slug: true, sortOrder: true, description: true },
       });
     }
 

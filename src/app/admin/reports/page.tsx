@@ -22,8 +22,22 @@ interface ReportData {
     totalOrders: number;
     totalBookings: number;
     totalProducts: number;
+    totalCategories?: number;
     totalTechnicians: number;
   };
+  categoryAnalytics?: {
+    id: string;
+    sortOrder: number;
+    name: string;
+    slug: string;
+    productCount: number;
+    totalStock: number;
+    lowStockCount: number;
+    outOfStockCount: number;
+    stockValuation: number;
+    unitsSold: number;
+    revenue: number;
+  }[];
   orders: any[];
   bookings: any[];
   technicians: any[];
@@ -222,6 +236,56 @@ export default function ReportsPage() {
           </div>
         </div>
       </div>
+
+      {/* Official 24-Category Analytics Table */}
+      {data?.categoryAnalytics && data.categoryAnalytics.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="font-bold text-slate-900 text-base">
+                Category-Wise Inventory &amp; Sales Analytics (All {data.categoryAnalytics.length} Official Categories)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Standardized NEED ELECTRO product taxonomy reporting across catalog, stock valuation, and sales.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th className="py-3 px-4 font-bold">#</th>
+                  <th className="py-3 px-4 font-bold">Category</th>
+                  <th className="py-3 px-4 font-bold text-right">Products</th>
+                  <th className="py-3 px-4 font-bold text-right">Total Stock</th>
+                  <th className="py-3 px-4 font-bold text-right">Low Stock</th>
+                  <th className="py-3 px-4 font-bold text-right">Stock Valuation</th>
+                  <th className="py-3 px-4 font-bold text-right">Units Sold</th>
+                  <th className="py-3 px-4 font-bold text-right">Sales Revenue</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.categoryAnalytics.map((cat) => (
+                  <tr key={cat.id} className="hover:bg-slate-50/70">
+                    <td className="py-2.5 px-4 text-slate-400 font-mono">{cat.sortOrder}</td>
+                    <td className="py-2.5 px-4 font-semibold text-slate-900">{cat.name}</td>
+                    <td className="py-2.5 px-4 text-right text-slate-700">{cat.productCount}</td>
+                    <td className="py-2.5 px-4 text-right text-slate-700">{cat.totalStock}</td>
+                    <td className="py-2.5 px-4 text-right text-amber-700">{cat.lowStockCount}</td>
+                    <td className="py-2.5 px-4 text-right font-semibold text-slate-900">
+                      ৳{cat.stockValuation.toLocaleString("en-BD")}
+                    </td>
+                    <td className="py-2.5 px-4 text-right text-slate-700">{cat.unitsSold}</td>
+                    <td className="py-2.5 px-4 text-right font-bold text-emerald-700">
+                      ৳{cat.revenue.toLocaleString("en-BD")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

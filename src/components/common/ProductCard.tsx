@@ -125,7 +125,7 @@ export default function ProductCard({ product, onAddToCart, className = '' }: Pr
 
           {/* Top-Left Category Badge */}
           <span className="absolute top-3 left-3 bg-white text-slate-800 text-[11px] font-semibold px-3 py-1 rounded-full border border-slate-200/80 shadow-xs">
-            {product.category?.name || product.brand?.name || 'Laptops & Computers'}
+            {product.category?.name || product.brand?.name || 'Electronics'}
           </span>
 
           {/* Top-Right Wishlist Heart Button */}

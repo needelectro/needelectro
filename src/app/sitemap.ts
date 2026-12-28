@@ -1,52 +1,77 @@
 import { MetadataRoute } from 'next';
 import prisma from '@/lib/db';
 import { BANGLADESH_DISTRICTS } from '@/lib/data/districts';
+import { BLOG_GUIDES } from '@/lib/data/blogGuides';
+
+export const revalidate = 300;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://www.needelectro.store';
+  const now = new Date();
 
-  // 1. Core Static Pages
+  // 1. Core Static & Policy Pages
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${baseUrl}`, lastModified: new Date(), changeFrequency: 'daily', priority: 1.0 },
-    { url: `${baseUrl}/shop`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
-    { url: `${baseUrl}/categories`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
-    { url: `${baseUrl}/services`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
-    { url: `${baseUrl}/software`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.85 },
-    { url: `${baseUrl}/locations`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${baseUrl}/technicians`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${baseUrl}/training`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${baseUrl}/branches`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/warranty`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/verify-certificate`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/about`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/faq`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.6 },
-    { url: `${baseUrl}/become-a-technician`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${baseUrl}/become-a-seller`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${baseUrl}/policies/terms`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${baseUrl}/policies/privacy`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${baseUrl}/policies/refund`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${baseUrl}/policies/service`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${baseUrl}`, lastModified: now, changeFrequency: 'daily', priority: 1.0 },
+    { url: `${baseUrl}/shop`, lastModified: now, changeFrequency: 'daily', priority: 0.95 },
+    { url: `${baseUrl}/categories`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${baseUrl}/moulvibazar-showroom`, lastModified: now, changeFrequency: 'weekly', priority: 0.95 },
+    { url: `${baseUrl}/blog`, lastModified: now, changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${baseUrl}/services`, lastModified: now, changeFrequency: 'daily', priority: 0.85 },
+    { url: `${baseUrl}/locations`, lastModified: now, changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${baseUrl}/emi`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${baseUrl}/delivery-policy`, lastModified: now, changeFrequency: 'monthly', priority: 0.75 },
+    { url: `${baseUrl}/warranty`, lastModified: now, changeFrequency: 'monthly', priority: 0.75 },
+    { url: `${baseUrl}/faq`, lastModified: now, changeFrequency: 'weekly', priority: 0.75 },
+    { url: `${baseUrl}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${baseUrl}/contact`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${baseUrl}/software`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
+    { url: `${baseUrl}/technicians`, lastModified: now, changeFrequency: 'weekly', priority: 0.65 },
+    { url: `${baseUrl}/training`, lastModified: now, changeFrequency: 'weekly', priority: 0.65 },
+    { url: `${baseUrl}/verify-certificate`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/become-a-technician`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/become-a-seller`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/policies/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${baseUrl}/policies/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${baseUrl}/policies/refund`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${baseUrl}/policies/service`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
   ];
 
-  // 2. Real Active Products
+  // 2. Active Approved Products
   let productRoutes: MetadataRoute.Sitemap = [];
   try {
     const products = await prisma.product.findMany({
-      where: { isActive: true },
+      where: { isActive: true, approvalStatus: 'APPROVED' },
       select: { slug: true, updatedAt: true },
     });
     productRoutes = products.map((p: { slug: string; updatedAt: Date }) => ({
       url: `${baseUrl}/product/${p.slug}`,
       lastModified: p.updatedAt,
       changeFrequency: 'weekly',
-      priority: 0.8,
+      priority: 0.85,
     }));
   } catch (err) {
     console.error('Error fetching products for sitemap:', err);
   }
 
-  // 3. Real Active Services
+  // 3. All 24 Official Product Categories (in standardized order)
+  let categoryRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const categories = await prisma.productCategory.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: 'asc' },
+      select: { slug: true },
+    });
+    categoryRoutes = categories.map((c: { slug: string }) => ({
+      url: `${baseUrl}/category/${c.slug}`,
+      lastModified: now,
+      changeFrequency: 'daily',
+      priority: 0.85,
+    }));
+  } catch (err) {
+    console.error('Error fetching categories for sitemap:', err);
+  }
+
+  // 4. Active Services
   let serviceRoutes: MetadataRoute.Sitemap = [];
   try {
     const services = await prisma.service.findMany({
@@ -57,21 +82,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${baseUrl}/services/${s.slug}`,
       lastModified: s.updatedAt,
       changeFrequency: 'weekly',
-      priority: 0.8,
+      priority: 0.75,
     }));
   } catch (err) {
     console.error('Error fetching services for sitemap:', err);
   }
 
-  // 4. Verified 64 Districts
+  // 5. Buying Guides & Blog Articles
+  const blogRoutes: MetadataRoute.Sitemap = BLOG_GUIDES.map((g) => ({
+    url: `${baseUrl}/blog/${g.slug}`,
+    lastModified: new Date(g.updatedAt),
+    changeFrequency: 'monthly',
+    priority: 0.8,
+  }));
+
+  // 6. Verified 64 Districts
   const districtRoutes: MetadataRoute.Sitemap = BANGLADESH_DISTRICTS
     .filter((d) => d.isPublished)
     .map((d) => ({
       url: `${baseUrl}/locations/${d.slug}`,
-      lastModified: new Date(),
+      lastModified: now,
       changeFrequency: 'weekly',
-      priority: 0.75,
+      priority: d.slug === 'moulvibazar' ? 0.9 : 0.7,
     }));
 
-  return [...staticRoutes, ...productRoutes, ...serviceRoutes, ...districtRoutes];
+  return [
+    ...staticRoutes,
+    ...categoryRoutes,
+    ...productRoutes,
+    ...blogRoutes,
+    ...serviceRoutes,
+    ...districtRoutes,
+  ];
 }

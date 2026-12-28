@@ -40,11 +40,11 @@ const CONTACT_METHODS = [
   },
   {
     icon: MapPin,
-    title: 'Nationwide Service',
-    detail: 'All 64 Districts Coverage',
-    sub: 'Registered Office: Moulvibazar, Bangladesh',
+    title: 'Moulvibazar Showroom',
+    detail: 'MR Plaza, Shop No: 4, Kusumbag',
+    sub: 'Moulvibazar, Bangladesh • Nationwide Delivery',
     color: 'text-rose-600 bg-rose-50',
-    href: '/locations',
+    href: '/moulvibazar-showroom',
   },
 ];
 
@@ -102,13 +102,14 @@ export default function ContactPage() {
         {/* Office Info */}
         <div className="space-y-6">
           <div className="glass-card rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
-            <h3 className="font-black text-slate-900 text-sm">Operational Headquarters &amp; Support Hub</h3>
+            <h3 className="font-black text-slate-900 text-sm">Physical Showroom &amp; Support Hub</h3>
             <div className="space-y-3 text-xs text-slate-600">
               <div className="flex gap-3 items-start">
                 <MapPin className="w-4 h-4 text-brand-500 shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-slate-800">NEED ELECTRO</strong>
-                  <p>Moulvibazar-3200, Bangladesh (Serving all 64 districts nationwide)</p>
+                  <strong className="text-slate-800">NEED ELECTRO Showroom</strong>
+                  <p>MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Online product delivery available across all 64 districts of Bangladesh.</p>
                 </div>
               </div>
               <div className="flex gap-3 items-start">

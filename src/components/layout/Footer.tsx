@@ -97,8 +97,23 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/branches" className="hover:text-white transition">
-                  Physical Branch Network
+                <Link href="/moulvibazar-showroom" className="text-brand-400 hover:text-brand-300 transition font-medium">
+                  Moulvibazar Showroom
+                </Link>
+              </li>
+              <li>
+                <Link href="/blog" className="hover:text-white transition">
+                  Buying Guides &amp; Blog
+                </Link>
+              </li>
+              <li>
+                <Link href="/emi" className="hover:text-white transition">
+                  EMI Information
+                </Link>
+              </li>
+              <li>
+                <Link href="/delivery-policy" className="hover:text-white transition">
+                  Delivery Policy
                 </Link>
               </li>
               <li>
@@ -129,13 +144,17 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Contact & Nationwide Support */}
+          {/* Contact & Showroom */}
           <div className="space-y-3">
-            <h4 className="text-sm font-bold text-white uppercase tracking-wider">{t('footer.contactTitle', 'Nationwide Support')}</h4>
+            <h4 className="text-sm font-bold text-white uppercase tracking-wider">{t('footer.contactTitle', 'Showroom & Support')}</h4>
             <ul className="space-y-2.5 text-xs text-slate-400">
+              <li className="flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-brand-400 shrink-0 mt-0.5" />
+                <span>MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh</span>
+              </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-brand-400 shrink-0" />
-                <a href="tel:01733983752" className="hover:text-white">01733 983752</a>
+                <a href="tel:+8801733983752" className="hover:text-white">01733 983752</a>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-brand-400 shrink-0" />
@@ -144,6 +163,10 @@ export default function Footer() {
               <li className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-brand-400 shrink-0" />
                 <span>www.needelectro.store</span>
+              </li>
+              <li className="flex items-center gap-2 text-emerald-400/90">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Nationwide Online Delivery (64 Districts)</span>
               </li>
             </ul>
           </div>
@@ -155,7 +178,9 @@ export default function Footer() {
             <Link href="/policies/terms" className="hover:text-slate-400">Terms &amp; Conditions</Link>
             <Link href="/policies/privacy" className="hover:text-slate-400">Privacy Policy</Link>
             <Link href="/policies/refund" className="hover:text-slate-400">Refund Policy</Link>
+            <Link href="/delivery-policy" className="hover:text-slate-400">Delivery Policy</Link>
             <Link href="/policies/service" className="hover:text-slate-400">Service Policy</Link>
+            <Link href="/moulvibazar-showroom" className="hover:text-slate-400">Moulvibazar Showroom</Link>
             <Link href="/locations" className="hover:text-slate-400">Districts Directory</Link>
             <LanguageSwitcher variant="footer" />
           </div>

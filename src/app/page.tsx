@@ -1,159 +1,133 @@
-'use client';
-
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { 
-  Zap, 
-  ShieldCheck, 
-  Wrench, 
-  ShoppingBag, 
-  PhoneCall, 
-  Clock, 
-  MapPin, 
-  CheckCircle2, 
-  Star, 
-  ArrowRight, 
-  ChevronRight,
-  Cpu,
-  Monitor,
-  Shield,
-  Search,
-  Sparkles,
-  Award,
-  Users,
-  HardDrive
-} from 'lucide-react';
-import { fastFetch } from '@/lib/fastFetch';
-import { useLanguage } from '@/lib/context/LanguageContext';
+import type { Metadata } from 'next';
+import prisma from '@/lib/db';
 import ProductCard from '@/components/common/ProductCard';
-import AnnouncementTicker from '@/components/home/AnnouncementTicker';
-import QuickUtilityCards from '@/components/home/QuickUtilityCards';
-import FeaturedCategoryCircles from '@/components/home/FeaturedCategoryCircles';
-import ShowroomInfoSection from '@/components/home/ShowroomInfoSection';
+import CategoryIcon from '@/components/common/CategoryIcon';
+import HomeSearchBar from '@/components/home/HomeSearchBar';
+import { BUSINESS_CONFIG } from '@/lib/config/business';
+import { getOfficialCategoryBySlug } from '@/lib/config/categories';
+import { BLOG_GUIDES } from '@/lib/data/blogGuides';
+import {
+  Zap,
+  ShieldCheck,
+  Wrench,
+  ShoppingBag,
+  PhoneCall,
+  Clock,
+  MapPin,
+  CheckCircle2,
+  ArrowRight,
+  Truck,
+  CalendarCheck,
+  BookOpen,
+  HelpCircle,
+  Layers,
+} from 'lucide-react';
 
-const DEFAULT_FEATURED_SERVICES = [
+export const revalidate = 120;
+
+export const metadata: Metadata = {
+  title: {
+    absolute:
+      'NEED ELECTRO | Laptops, Computers, CCTV & Electrical Solutions in Bangladesh',
+  },
+  description:
+    'Shop genuine new and used laptops, desktop computers, CCTV cameras, routers, and electrical products at NEED ELECTRO. Visit our Moulvibazar showroom (MR Plaza, Shop No: 4, Kusumbag) or order online with nationwide delivery across all 64 districts of Bangladesh.',
+  alternates: {
+    canonical: 'https://www.needelectro.store',
+  },
+};
+
+const HOME_FAQS = [
   {
-    id: 'srv-house-wiring',
-    name: 'Electrical Service',
-    slug: 'complete-house-electrical-wiring',
-    shortDescription: 'Electrical Service',
-    imageUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=800',
-    basePrice: 500,
-    priceType: 'FIXED',
-    estimatedDuration: '1-2 Hours',
-    isEmergencyService: false,
-    category: { slug: 'electrical-services', name: 'Electrical Services' },
+    q: 'Where is NEED ELECTRO located?',
+    a: 'Our physical showroom is located at MR Plaza, Shop No: 4, Kusumbag, Moulvibazar, Bangladesh. We also deliver products online across all 64 districts of Bangladesh.',
   },
   {
-    id: 'srv-house-wiring-complete',
-    name: 'Complete House Electrical Wiring',
-    slug: 'complete-house-electrical-wiring',
-    shortDescription: 'Safe, standard-gauge copper conduit wiring, distribution box...',
-    imageUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=800',
-    basePrice: 1500,
-    priceType: 'INSPECTION_BASED',
-    estimatedDuration: '1-3 Days',
-    isEmergencyService: false,
-    category: { slug: 'electrical-services', name: 'Electrical Services' },
+    q: 'Does NEED ELECTRO deliver laptops and electronics nationwide?',
+    a: 'Yes. Inside Moulvibazar delivery takes 24–48 hours (৳60, free over ৳10,000), and nationwide courier delivery to all other 63 districts takes 3–5 business days (৳120, free over ৳15,000).',
   },
   {
-    id: 'srv-cctv',
-    name: 'CCTV Camera Installation & Setup',
-    slug: 'cctv-camera-installation-setup',
-    shortDescription: 'Full HD/IP camera mounting, DVR/NVR network configuration, and live mobile surveillance.',
-    imageUrl: 'https://images.unsplash.com/photo-1557597774-9d273605dfa9?w=800',
-    basePrice: 1200,
-    priceType: 'STARTING_FROM',
-    estimatedDuration: '2-4 Hours',
-    isEmergencyService: false,
-    category: { slug: 'cctv-security', name: 'CCTV & Security' },
+    q: 'What laptop brands are available at NEED ELECTRO?',
+    a: 'We stock quality-tested HP EliteBook, HP ProBook, Dell Latitude, and Microsoft Surface laptops with transparent BDT prices and serial-tracked warranties.',
   },
   {
-    id: 'srv-laptop',
-    name: 'Laptop & Computer Hardware Repair',
-    slug: 'laptop-computer-hardware-repair',
-    shortDescription: 'Chip-level diagnostics, thermal paste servicing, motherboard repair, and genuine screen replacement.',
-    imageUrl: 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=800',
-    basePrice: 600,
-    priceType: 'INSPECTION_BASED',
-    estimatedDuration: '1-2 Days',
-    isEmergencyService: false,
-    category: { slug: 'computer-laptop-services', name: 'Computer Services' },
+    q: 'Does NEED ELECTRO offer laptop EMI?',
+    a: 'Installment (EMI) financing is available on eligible laptops and electronics through showroom verification at MR Plaza, Shop No: 4, Kusumbag, Moulvibazar. Exact terms are shared transparently before confirmation.',
   },
 ];
 
-export default function HomePage() {
-  const { t, formatPrice } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'all' | 'electrical' | 'cctv' | 'computer'>('all');
-  const [services, setServices] = useState<any[]>(DEFAULT_FEATURED_SERVICES);
-  const [loadingServices, setLoadingServices] = useState(true);
-  const [featuredProducts, setFeaturedProducts] = useState<any[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+export default async function HomePage() {
+  const [featuredProducts, latestProducts, categories, brands, services, totalActiveProducts] =
+    await Promise.all([
+      prisma.product.findMany({
+        where: { isActive: true, approvalStatus: 'APPROVED', isFeatured: true },
+        include: { brand: true, category: true },
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+      }),
+      prisma.product.findMany({
+        where: { isActive: true, approvalStatus: 'APPROVED' },
+        include: { brand: true, category: true },
+        orderBy: { createdAt: 'desc' },
+        take: 4,
+      }),
+      prisma.productCategory.findMany({
+        where: { isActive: true },
+        include: {
+          _count: {
+            select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } },
+          },
+        },
+        orderBy: { sortOrder: 'asc' },
+      }),
+      prisma.brand.findMany({
+        include: {
+          _count: {
+            select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } },
+          },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.service.findMany({
+        where: { isActive: true },
+        include: { category: true },
+        orderBy: { sortOrder: 'asc' },
+        take: 4,
+      }),
+      prisma.product.count({
+        where: { isActive: true, approvalStatus: 'APPROVED' },
+      }),
+    ]);
 
-  useEffect(() => {
-    let isMounted = true;
-    
-    // Fetch Featured Products
-    fastFetch('/api/v1/products?featured=true&limit=4', { ttlMs: 120000 })
-      .then((data) => {
-        if (isMounted && data && Array.isArray(data.products)) {
-          setFeaturedProducts(data.products.slice(0, 4));
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) setLoadingProducts(false);
-      });
+  const activeBrands = brands.filter((b) => b._count.products > 0);
+  const displayFeatured = featuredProducts.length > 0 ? featuredProducts : latestProducts;
 
-    // Fetch Services
-    fastFetch('/api/v1/services', { ttlMs: 120000 })
-      .then((data) => {
-        if (isMounted && data && Array.isArray(data.services) && data.services.length > 0) {
-          setServices(data.services);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) setLoadingServices(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const filteredServices = services.filter((s) => {
-    if (activeTab === 'all') return true;
-    const catSlug = s.category?.slug?.toLowerCase() || '';
-    const sName = s.name.toLowerCase();
-    if (activeTab === 'electrical') {
-      return catSlug.includes('electrical') || sName.includes('wiring') || sName.includes('troubleshooting');
-    }
-    if (activeTab === 'cctv') {
-      return catSlug.includes('cctv') || catSlug.includes('security') || sName.includes('cctv') || sName.includes('camera');
-    }
-    if (activeTab === 'computer') {
-      return catSlug.includes('computer') || catSlug.includes('laptop') || sName.includes('laptop') || sName.includes('hardware') || sName.includes('pc');
-    }
-    return true;
-  }).slice(0, 4);
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: HOME_FAQS.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
 
   return (
-    <div className="flex flex-col space-y-10 sm:space-y-14">
-      {/* 0. ANNOUNCEMENT & STATUS TICKER */}
-      <AnnouncementTicker />
+    <div className="flex flex-col space-y-12 sm:space-y-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
 
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden pt-4 pb-6 md:pt-8 md:pb-8">
-        {/* Hardware-accelerated radial light sources */}
-        <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-[radial-gradient(ellipse_at_center,rgba(8,127,229,0.18)_0%,rgba(8,127,229,0)_70%)] pointer-events-none" />
-        <div className="absolute -top-10 right-10 w-[400px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.14)_0%,rgba(56,189,248,0)_70%)] pointer-events-none" />
-        
+      <section className="relative overflow-hidden pt-6 pb-6 md:pt-10 md:pb-8">
+        <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-[radial-gradient(ellipse_at_center,rgba(0,140,255,0.16)_0%,rgba(0,140,255,0)_70%)] pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="text-center max-w-3xl mx-auto space-y-6">
-            {/* Premium Ecosystem Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-xl text-slate-800 text-xs font-semibold tracking-wide border border-white/90 shadow-[0_4px_20px_rgba(8,127,229,0.08)] animate-in fade-in duration-500">
+          <div className="text-center max-w-3xl mx-auto space-y-5">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-xl text-slate-800 text-xs font-semibold border border-white/90 shadow-xs">
               <Image
                 src="/brand/needelectro-icon.png"
                 alt="NEED ELECTRO"
@@ -162,86 +136,89 @@ export default function HomePage() {
                 className="w-4.5 h-4.5 object-contain"
                 priority
               />
-              <span className="text-slate-600 font-medium">{t('home.heroBadge', 'Verified Electrical & Technology Platform • All 64 Districts')}</span>
+              <span className="text-slate-600">
+                {BUSINESS_CONFIG.brand.tagline} &bull; {totalActiveProducts} Verified Products in Catalog
+              </span>
             </div>
 
-            {/* Headline */}
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-slate-950 tracking-tight leading-[1.2] sm:leading-[1.15] break-words">
-              NEED ELECTRO &mdash; <br className="hidden sm:inline" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-brand-500 to-sky-400">
-                {t('home.heroTitle', 'Laptops, Computers, CCTV & Electrical Services in Bangladesh')}
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-slate-950 tracking-tight leading-[1.15]">
+              NEED ELECTRO &mdash;{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#008CFF] via-brand-600 to-[#002B5B]">
+                Laptops, Computers, CCTV &amp; Electronics in Bangladesh
               </span>
             </h1>
 
-            {/* Supporting Text */}
-            <p className="text-sm sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed px-1">
-              {t('home.heroSubtitle', 'Book professional electrical and technical services, explore genuine technology products, and manage your warranties through one unified, trusted platform.')}
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
+              Shop quality-tested HP, Dell, and Microsoft laptops, CCTV surveillance, routers, and electrical products with digital warranty. Visit our showroom at{' '}
+              <strong className="text-slate-800">{BUSINESS_CONFIG.showroom.fullAddress}</strong> or order with nationwide delivery across all 64 districts.
             </p>
 
-            {/* CTA Buttons with Glass Sheen */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 pt-2 w-full max-w-xs sm:max-w-none mx-auto">
-              <Link
-                href="/booking"
-                className="btn-primary w-full sm:w-auto text-sm sm:text-base py-3 px-6 shadow-lg shadow-brand-500/25 justify-center"
-              >
-                <Zap className="w-5 h-5 mr-2 fill-white shrink-0" />
-                {t('home.ctaBookService', 'Book a Service')}
-              </Link>
+            {/* Prominent Product Search Bar */}
+            <div className="pt-1">
+              <HomeSearchBar />
+            </div>
+
+            {/* Primary CTAs */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
               <Link
                 href="/shop"
-                className="btn-secondary w-full sm:w-auto text-sm sm:text-base py-3 px-6 justify-center"
+                className="btn-primary w-full sm:w-auto text-sm py-3 px-6 justify-center shadow-lg shadow-brand-500/25"
               >
-                <ShoppingBag className="w-5 h-5 mr-2 text-slate-700 shrink-0" />
-                {t('home.ctaShopHardware', 'Shop Products')}
+                <ShoppingBag className="w-4 h-4 mr-2 shrink-0" />
+                Shop All Products ({totalActiveProducts})
               </Link>
               <Link
-                href="/become-a-technician"
-                className="btn-outline w-full sm:w-auto text-sm sm:text-base py-3 px-5 justify-center"
+                href="/moulvibazar-showroom"
+                className="btn-secondary w-full sm:w-auto text-sm py-3 px-6 justify-center"
+              >
+                <MapPin className="w-4 h-4 mr-2 text-brand-600 shrink-0" />
+                Visit Moulvibazar Showroom
+              </Link>
+              <Link
+                href="/booking"
+                className="btn-outline w-full sm:w-auto text-sm py-3 px-5 justify-center"
               >
                 <Wrench className="w-4 h-4 mr-2 shrink-0" />
-                {t('navigation.becomeTechnician', 'Become a Technician')}
+                Book Technical Service
               </Link>
             </div>
 
-            {/* Trust highlights under Hero with Frosted Glass Tiles */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 pt-6 sm:pt-8 max-w-4xl mx-auto">
-              <div className="glass-card-hover p-3 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 text-left">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
+            {/* Trust Highlights */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 max-w-4xl mx-auto text-left">
+              <div className="glass-card p-3.5 rounded-2xl flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4.5 h-4.5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-slate-900 truncate sm:whitespace-normal">{t('home.trustVerifiedTitle', 'Verified Specialists')}</h4>
-                  <p className="text-[10px] sm:text-[11px] text-slate-500 truncate sm:whitespace-normal">{t('home.trustVerifiedSub', 'NID & Skill Checked')}</p>
+                  <p className="text-xs font-bold text-slate-900">Digital Warranty</p>
+                  <p className="text-[11px] text-slate-500">Serial-tracked coverage</p>
                 </div>
               </div>
-
-              <div className="glass-card-hover p-3 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 text-left">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-brand-500/15 border border-brand-500/30 text-brand-600 flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className="glass-card p-3.5 rounded-2xl flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-brand-500/15 text-brand-600 flex items-center justify-center shrink-0">
+                  <Truck className="w-4.5 h-4.5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-slate-900 truncate sm:whitespace-normal">{t('home.trustRapidTitle', 'Rapid Response')}</h4>
-                  <p className="text-[10px] sm:text-[11px] text-slate-500 truncate sm:whitespace-normal">{t('home.trustRapidSub', 'Moulvibazar & Region')}</p>
+                  <p className="text-xs font-bold text-slate-900">64-District Delivery</p>
+                  <p className="text-[11px] text-slate-500">৳60 local • ৳120 nationwide</p>
                 </div>
               </div>
-
-              <div className="glass-card-hover p-3 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 text-left">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className="glass-card p-3.5 rounded-2xl flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 flex items-center justify-center shrink-0">
+                  <MapPin className="w-4.5 h-4.5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-slate-900 truncate sm:whitespace-normal">{t('home.trustWarrantyTitle', 'Digital Warranty')}</h4>
-                  <p className="text-[10px] sm:text-[11px] text-slate-500 truncate sm:whitespace-normal">{t('home.trustWarrantySub', 'Track & Claim Easily')}</p>
+                  <p className="text-xs font-bold text-slate-900">Moulvibazar Showroom</p>
+                  <p className="text-[11px] text-slate-500">MR Plaza, Shop No: 4</p>
                 </div>
               </div>
-
-              <div className="glass-card-hover p-3 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 text-left">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-600 flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <PhoneCall className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className="glass-card p-3.5 rounded-2xl flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+                  <CalendarCheck className="w-4.5 h-4.5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-slate-900 truncate sm:whitespace-normal">{t('home.trustBranchTitle', 'Direct Branch')}</h4>
-                  <p className="text-[10px] sm:text-[11px] text-slate-500 truncate sm:whitespace-normal">{t('home.trustBranchSub', 'Moulvibazar Hub')}</p>
+                  <p className="text-xs font-bold text-slate-900">EMI Available</p>
+                  <p className="text-[11px] text-slate-500">3–12 mo showroom plans</p>
                 </div>
               </div>
             </div>
@@ -249,540 +226,278 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* QUICK UTILITY ACTION SHORTCUTS */}
-      <QuickUtilityCards />
+      {/* 2. PRODUCT CATEGORIES (Dynamic Counts) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-5">
+        <div className="flex items-end justify-between">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+              Browse by Category
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+              Product Categories
+            </h2>
+          </div>
+          <Link
+            href="/categories"
+            className="text-xs sm:text-sm font-bold text-brand-600 hover:underline flex items-center gap-1"
+          >
+            All Categories <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
 
-      {/* FEATURED CIRCULAR CATEGORIES & SERVICES */}
-      <FeaturedCategoryCircles />
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+          {categories.map((cat) => {
+            const meta = getOfficialCategoryBySlug(cat.slug);
+            return (
+              <Link
+                key={cat.id}
+                href={`/category/${cat.slug}`}
+                className="bg-white rounded-2xl border border-slate-200 hover:border-[#008CFF] hover:shadow-md p-3.5 transition flex flex-col justify-between space-y-2.5 group"
+              >
+                <div className="w-9 h-9 rounded-xl bg-[#008CFF]/10 text-[#008CFF] group-hover:bg-[#008CFF] group-hover:text-white flex items-center justify-center transition-colors">
+                  <CategoryIcon icon={meta?.icon} className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-slate-900 group-hover:text-[#008CFF] leading-snug transition-colors">
+                    {cat.name}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {cat._count.products} {cat._count.products === 1 ? 'Product' : 'Products'}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
-      {/* 2. VERIFIED SERVICES SHOWCASE (PLACED DIRECTLY ABOVE FEATURED PRODUCTS) */}
-      <section className="relative pt-0 pb-0 overflow-hidden">
-        {/* Hardware-accelerated radial glow */}
-        <div className="absolute top-1/3 right-10 w-[500px] h-[350px] bg-[radial-gradient(ellipse_at_center,rgba(0,140,255,0.12)_0%,rgba(0,140,255,0)_70%)] pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      {/* 3. FEATURED PRODUCTS (SSR from PostgreSQL) */}
+      {displayFeatured.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6">
+          <div className="flex items-end justify-between">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 border border-brand-200/80 text-brand-700 text-xs font-bold mb-2">
-                <Zap className="w-3.5 h-3.5 fill-brand-600 text-brand-600" />
-                <span>{t('home.onDemandBadge', 'On-Demand Certified Specialists')}</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                {t('home.servicesTitle', 'Professional Electrical & Technology Services')}
+              <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+                Curated &amp; Tested Hardware
+              </span>
+              <h2 className="text-xl sm:text-3xl font-black text-slate-900 mt-0.5">
+                Featured Laptops &amp; Electronics
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl leading-relaxed">
-                {t('home.servicesSubtitle', 'Book verified master electricians and IT technicians in Moulvibazar and across Bangladesh. Transparent pricing, genuine parts, and post-service digital warranty.')}
-              </p>
             </div>
+            <Link
+              href="/shop"
+              className="text-xs sm:text-sm font-bold text-brand-600 hover:underline flex items-center gap-1"
+            >
+              Explore All <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+            {displayFeatured.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
 
+      {/* 4. BRAND COLLECTION & EMI PROMOTION */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
+          <h2 className="text-lg sm:text-xl font-black text-slate-900">
+            Shop by Verified Brand
+          </h2>
+          <p className="text-xs text-slate-600">
+            Browse genuine hardware from leading global laptop and electronics brands available in our catalog.
+          </p>
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            {activeBrands.map((brand) => (
+              <Link
+                key={brand.id}
+                href={`/shop?brand=${brand.slug}`}
+                className="px-4 py-2.5 rounded-2xl bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-400 text-xs sm:text-sm font-bold text-slate-800 hover:text-brand-700 transition"
+              >
+                {brand.name}{' '}
+                <span className="text-slate-400 font-medium">({brand._count.products})</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-[#002B5B] to-slate-900 text-white rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-4">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-300 uppercase tracking-wider">
+              <CalendarCheck className="w-3.5 h-3.5" /> Flexible Installments
+            </span>
+            <h2 className="text-lg font-black">Laptop EMI Inquiry</h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Installment financing (3–12 months) is available on eligible laptops through our Moulvibazar showroom with transparent terms.
+            </p>
+          </div>
+          <Link
+            href="/emi"
+            className="btn-primary text-xs py-2.5 px-4 text-center justify-center inline-flex items-center gap-1.5"
+          >
+            Check EMI Eligibility <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </section>
+
+      {/* 5. TECHNICAL SERVICES (SSR from PostgreSQL) */}
+      {services.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-5">
+          <div className="flex items-end justify-between">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+                Moulvibazar &amp; Verified Sylhet Hubs
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+                On-Site Electrical &amp; Technical Services
+              </h2>
+            </div>
             <Link
               href="/services"
-              className="text-xs sm:text-sm font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1.5 group shrink-0"
+              className="text-xs sm:text-sm font-bold text-brand-600 hover:underline flex items-center gap-1"
             >
-              <span>{t('home.exploreAllServices', 'Explore All Services')}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              All Services <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-
-          {/* Filter Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-            {[
-              { id: 'all', label: t('home.tabAll', 'All Services') },
-              { id: 'electrical', label: t('home.tabElectrical', 'Electrical Wiring') },
-              { id: 'cctv', label: t('home.tabCctv', 'CCTV & Security') },
-              { id: 'computer', label: t('home.tabComputer', 'Computer & Hardware') },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Services Grid (Compact 2-Column on Mobile, 4-Column on Desktop) */}
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-            {filteredServices.map((service) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {services.map((s) => (
               <div
-                key={service.id || service.slug}
-                className={`card-premium overflow-hidden flex flex-col justify-between group transition-all duration-300 hover:-translate-y-1 ${
-                  service.isEmergencyService ? 'border-amber-300 bg-amber-50/10' : ''
-                }`}
+                key={s.id}
+                className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition"
               >
-                <div>
-                  {/* Image Container with Top-Left Category Badge */}
-                  <div className="relative aspect-square sm:aspect-[4/3] w-full bg-slate-100 overflow-hidden">
-                    <img
-                      src={service.imageUrl || 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?w=800'}
-                      alt={service.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <span className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-white/90 backdrop-blur-md text-slate-800 text-[9px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-3 sm:py-1 rounded-full shadow-xs">
-                      {service.category?.name || 'Electrical Services'}
-                    </span>
-                    {service.isEmergencyService && (
-                      <span className="absolute top-2 right-2 bg-red-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1">
-                        <Zap className="w-2.5 h-2.5 fill-white" />
-                        {t('home.rapidEmergency', 'Rapid 24/7')}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Content Area */}
-                  <div className="p-3 sm:p-4 space-y-1.5">
-                    <h3 className="font-bold text-slate-900 text-xs sm:text-base leading-tight line-clamp-1 group-hover:text-brand-600 transition-colors">
-                      <Link href={`/services/${service.slug}`}>
-                        {service.name}
-                      </Link>
-                    </h3>
-
-                    <p className="text-[11px] sm:text-xs text-slate-500 leading-snug line-clamp-2">
-                      {service.shortDescription}
-                    </p>
-
-                    <div className="pt-1.5 sm:pt-2.5 flex items-center justify-between text-[11px] sm:text-xs border-t border-slate-100">
-                      <div className="flex items-center gap-1 sm:gap-1.5 text-slate-500">
-                        <Clock className="w-3 h-3 sm:w-4 sm:h-4 text-slate-500 shrink-0" />
-                        <span className="text-[10px] sm:text-xs">{service.estimatedDuration || '1-2 Hours'}</span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] sm:text-xs text-slate-500">
-                          {service.priceType === 'INSPECTION_BASED'
-                            ? t('home.inspectionBased', 'Insp: ')
-                            : service.priceType === 'STARTING_FROM'
-                            ? t('home.startingFrom', 'From: ')
-                            : t('home.fixedPrice', 'Fixed: ')}
-                        </span>
-                        <strong className="text-xs sm:text-base font-extrabold text-slate-900">
-                          {formatPrice(service.basePrice)}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
+                <div className="space-y-2">
+                  <span className="text-[10px] font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">
+                    {s.category?.name || 'Technical Service'}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                    <Link href={`/services/${s.slug}`} className="hover:text-brand-600">
+                      {s.name}
+                    </Link>
+                  </h3>
+                  <p className="text-xs text-slate-500 line-clamp-2">{s.shortDescription}</p>
                 </div>
-
-                {/* Bottom Action Buttons */}
-                <div className="p-3 sm:p-4 pt-0 grid grid-cols-2 gap-1.5 sm:gap-2">
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span className="font-black text-slate-900">
+                    ৳{s.basePrice.toLocaleString('en-BD')}
+                  </span>
                   <Link
-                    href={`/services/${service.slug}`}
-                    className="btn-secondary text-[10px] sm:text-xs py-1.5 sm:py-2 px-1 text-center rounded-lg sm:rounded-xl truncate"
+                    href={`/services/${s.slug}`}
+                    className="font-bold text-brand-600 hover:underline"
                   >
-                    {t('common.details', 'Details')}
-                  </Link>
-                  <Link
-                    href={`/booking?service=${service.id || service.slug}`}
-                    className={`text-[10px] sm:text-xs py-1.5 sm:py-2 px-1 rounded-lg sm:rounded-xl text-center truncate flex items-center justify-center ${
-                      service.isEmergencyService ? 'btn-danger' : 'btn-primary'
-                    }`}
-                  >
-                    {t('common.bookNow', 'Book')}
+                    Book / Details &rarr;
                   </Link>
                 </div>
               </div>
             ))}
           </div>
+        </section>
+      )}
 
-          {/* Warranty Assurance Pill */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-brand-50 via-sky-50 to-indigo-50/60 border border-brand-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-brand-950">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-              <span>
-                <strong>{t('home.warrantyBanner', 'Post-Service Workmanship Warranty: Every verified electrical and tech service includes 30 days coverage registered in your customer dashboard.')}</strong>
-              </span>
-            </div>
-            <Link
-              href="/booking"
-              className="btn-primary text-xs py-2 px-4 shrink-0 shadow-sm"
-            >
-              {t('home.bookCustomService', 'Book Custom Service')}
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. FEATURED TECHNOLOGY PRODUCTS */}
-      <section className="relative !mt-6 sm:!mt-8 pt-0 pb-8 overflow-hidden">
-        {/* Hardware-accelerated radial glow */}
-        <div className="absolute top-1/2 left-10 w-[500px] h-[350px] bg-[radial-gradient(ellipse_at_center,rgba(8,127,229,0.12)_0%,rgba(8,127,229,0)_70%)] pointer-events-none" />
-        
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
-            <div>
-              <span className="text-xs font-bold tracking-wider uppercase text-brand-600">{t('home.featuredProductsTag', 'Curated & Tested Hardware')}</span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">{t('home.featuredProductsTitle', 'Featured Technology Products')}</h2>
-            </div>
-            <Link href="/shop" className="text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1 group">
-              {t('home.exploreAllProducts', 'Explore All Products')}
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-
-          {loadingProducts ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="glass-card h-80 animate-pulse rounded-2xl" />
-              ))}
-            </div>
-          ) : featuredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              {featuredProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          ) : (
-            <div className="glass-card p-8 sm:p-10 rounded-3xl border border-white/80 shadow-glass relative overflow-hidden">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
-                <div className="lg:col-span-2 space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50/80 border border-brand-200/60 text-brand-700 text-xs font-bold">
-                    <ShieldCheck className="w-3.5 h-3.5 text-brand-600" />
-                    {t('home.procurementBadge', 'Verified Equipment & Institutional Procurement')}
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                    {t('home.inventoryTitle', 'Official Hardware Inventory & Custom Lab Sourcing')}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-                    {t('home.inventoryDesc', 'NEED ELECTRO provides corporate and retail sourcing for enterprise laptops, high-definition CCTV security packages, high-speed Wi-Fi 6 networking, and Pure Sine Wave IPS backup systems. All hardware undergoes rigorous diagnostics at our Moulvibazar lab before delivery.')}
-                  </p>
-                  <div className="flex flex-wrap gap-4 pt-2">
-                    <Link href="/contact" className="btn-primary text-xs py-2.5 px-5 flex items-center gap-2 shadow-glass-glow">
-                      <PhoneCall className="w-3.5 h-3.5" />
-                      {t('home.inquireProcurement', 'Inquire Hardware Procurement')}
-                    </Link>
-                    <Link href="/services" className="btn-secondary text-xs py-2.5 px-5 flex items-center gap-2">
-                      {t('home.exploreTechServices', 'Explore Technical Services')}
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="glass-card p-4 rounded-2xl border border-white/90 shadow-2xs text-center space-y-1">
-                    <div className="w-8 h-8 rounded-xl bg-brand-500/10 text-brand-600 flex items-center justify-center mx-auto mb-1">
-                      <Cpu className="w-4 h-4" />
-                    </div>
-                    <p className="text-xs font-bold text-slate-900">{t('home.labCertified', 'Lab-Certified')}</p>
-                    <p className="text-[10px] text-slate-500">{t('home.labCertifiedSub', 'Every unit tested')}</p>
-                  </div>
-                  <div className="glass-card p-4 rounded-2xl border border-white/90 shadow-2xs text-center space-y-1">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto mb-1">
-                      <ShieldCheck className="w-4 h-4" />
-                    </div>
-                    <p className="text-xs font-bold text-slate-900">{t('home.digitalWarranty', 'Digital Warranty')}</p>
-                    <p className="text-[10px] text-slate-500">{t('home.digitalWarrantySub', '12 - 24 Months QR')}</p>
-                  </div>
-                  <div className="glass-card p-4 rounded-2xl border border-white/90 shadow-2xs text-center space-y-1">
-                    <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center mx-auto mb-1">
-                      <Wrench className="w-4 h-4" />
-                    </div>
-                    <p className="text-xs font-bold text-slate-900">{t('home.onsiteSetup', 'On-Site Setup')}</p>
-                    <p className="text-[10px] text-slate-500">{t('home.onsiteSetupSub', 'Certified technicians')}</p>
-                  </div>
-                  <div className="glass-card p-4 rounded-2xl border border-white/90 shadow-2xs text-center space-y-1">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto mb-1">
-                      <Award className="w-4 h-4" />
-                    </div>
-                    <p className="text-xs font-bold text-slate-900">{t('home.trustedHeritage', 'Amdads Group')}</p>
-                    <p className="text-[10px] text-slate-500">{t('home.trustedHeritageSub', 'Trusted heritage')}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 4. WHY CHOOSE NEED ELECTRO & HOW IT WORKS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+      {/* 6. BUYING GUIDES & KNOWLEDGE CENTER */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-5">
+        <div className="flex items-end justify-between">
           <div>
-            <span className="text-xs font-bold tracking-wider uppercase text-brand-600">{t('home.digitalAdvantage', 'The Digital Advantage')}</span>
-            <h2 className="text-3xl font-extrabold text-slate-900 mt-1 mb-6">
-              {t('home.whyTrustTitle', 'Why Homeowners & Businesses Rely on NEED ELECTRO')}
-            </h2>
-            <div className="space-y-4">
-              <div className="glass-card-hover flex gap-4 p-5 rounded-2xl">
-                <div className="w-11 h-11 rounded-xl bg-brand-500/15 border border-brand-500/30 text-brand-600 flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">{t('home.whyReason1Title', 'Verified Technician Accountability')}</h4>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    {t('home.whyReason1Desc', 'Every electrician and technician passes NID validation, background skill assessment, and peer review before dispatch.')}
-                  </p>
-                </div>
-              </div>
-
-              <div className="glass-card-hover flex gap-4 p-5 rounded-2xl">
-                <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <Award className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">{t('home.whyReason2Title', 'Integrated Digital Warranty')}</h4>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    {t('home.whyReason2Desc', 'No lost paper receipts. Every serial-numbered product and service inspection is tracked directly in your customer account.')}
-                  </p>
-                </div>
-              </div>
-
-              <div className="glass-card-hover flex gap-4 p-5 rounded-2xl">
-                <div className="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-600 flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <Cpu className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">{t('home.whyReason3Title', 'End-to-End Technology Ecosystem')}</h4>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    {t('home.whyReason3Desc', 'From whole-building copper wiring to smart Wi-Fi CCTV cameras, workstations, and inverters — solve every tech need under one roof.')}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* How It Works Step Progression - Glass Dark Panel */}
-          <div className="glass-card-dark text-white p-8 sm:p-10 rounded-3xl relative overflow-hidden space-y-6">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-[radial-gradient(circle,rgba(8,127,229,0.22)_0%,rgba(8,127,229,0)_70%)] pointer-events-none" />
-
-            <h3 className="text-xl font-bold tracking-tight text-white flex items-center gap-2 relative z-10">
-              <Zap className="w-5 h-5 text-brand-400 fill-brand-400" />
-              {t('home.howWorksTitle', 'How NEED ELECTRO Works')}
-            </h3>
-            
-            <div className="space-y-6 text-xs text-slate-300 relative z-10">
-              <div className="flex gap-4 items-start">
-                <div className="w-8 h-8 rounded-full bg-brand-500/25 text-brand-400 border border-brand-400/50 font-bold flex items-center justify-center shrink-0 shadow-xs">
-                  1
-                </div>
-                <div>
-                  <h5 className="font-bold text-sm text-white">{t('home.howStep1Title', 'Select Service or Hardware')}</h5>
-                  <p className="text-slate-300 mt-0.5">{t('home.howStep1Desc', 'Describe your requirement, upload photos if needed, and pick your preferred time slot.')}</p>
-                </div>
-              </div>
-
-              <div className="flex gap-4 items-start">
-                <div className="w-8 h-8 rounded-full bg-brand-500/25 text-brand-400 border border-brand-400/50 font-bold flex items-center justify-center shrink-0 shadow-xs">
-                  2
-                </div>
-                <div>
-                  <h5 className="font-bold text-sm text-white">{t('home.howStep2Title', 'Verified Technician Assigned')}</h5>
-                  <p className="text-slate-300 mt-0.5">{t('home.howStep2Desc', 'Our smart matching system notifies the closest qualified specialist in your area.')}</p>
-                </div>
-              </div>
-
-              <div className="flex gap-4 items-start">
-                <div className="w-8 h-8 rounded-full bg-brand-500/25 text-brand-400 border border-brand-400/50 font-bold flex items-center justify-center shrink-0 shadow-xs">
-                  3
-                </div>
-                <div>
-                  <h5 className="font-bold text-sm text-white">{t('home.howStep3Title', 'Realtime Progress Tracking')}</h5>
-                  <p className="text-slate-300 mt-0.5">{t('home.howStep3Desc', 'Track technician arrival (On the Way, Arrived, In Progress, Work Completed).')}</p>
-                </div>
-              </div>
-
-              <div className="flex gap-4 items-start">
-                <div className="w-8 h-8 rounded-full bg-emerald-500/25 text-emerald-400 border border-emerald-400/50 font-bold flex items-center justify-center shrink-0 shadow-xs">
-                  4
-                </div>
-                <div>
-                  <h5 className="font-bold text-sm text-white">{t('home.howStep4Title', 'Payment & Warranty Recorded')}</h5>
-                  <p className="text-slate-300 mt-0.5">{t('home.howStep4Desc', 'Pay via bKash, Nagad, Card or Cash. Rate your experience and enjoy peace of mind.')}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 relative z-10">
-              <Link href="/services" className="btn-primary w-full text-xs py-3">
-                {t('home.experienceNow', 'Experience It Now')}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. VERIFIED TECHNICIANS NETWORK SHOWCASE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 content-deferred">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="text-xs font-bold tracking-wider uppercase text-brand-600">{t('home.techniciansTag', 'The Human Backbone')}</span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-            {t('home.techniciansTitle', 'Meet Our Verified Technicians')}
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-2">
-            {t('home.techniciansSubtitle', 'Certified specialists ready to assist your residential, commercial, or enterprise infrastructure.')}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Tech 1 */}
-          <div className="card-premium p-6 flex flex-col justify-between space-y-4">
-            <div className="flex items-start gap-4">
-              <img
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80"
-                alt="Md. Abul Kalam"
-                loading="lazy"
-                decoding="async"
-                className="w-14 h-14 rounded-2xl object-cover border-2 border-brand-200"
-              />
-              <div className="flex-1">
-                <div className="flex items-center gap-1.5">
-                  <h4 className="font-bold text-slate-900 text-sm">Md. Abul Kalam</h4>
-                  <span className="inline-flex items-center text-[10px] bg-brand-50 text-brand-600 font-bold px-1.5 py-0.5 rounded">
-                    {t('common.verified', 'Verified')}
-                  </span>
-                </div>
-                <p className="text-xs text-brand-600 font-medium">Master Electrician &bull; 8 Yrs Exp</p>
-                <div className="flex items-center gap-1 text-amber-500 text-xs mt-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-500" />
-                  <span className="font-bold text-slate-800">4.9</span>
-                  <span className="text-slate-400 text-[11px]">(48 {t('home.completedJobs', 'Completed Jobs')})</span>
-                </div>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Specialized in commercial house wiring, distribution boards, and industrial electrical troubleshooting.
-            </p>
-
-            <div className="flex flex-wrap gap-1.5">
-              <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">House Wiring</span>
-              <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">Distribution Board</span>
-              <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">IPS Setup</span>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span className="text-slate-500">{t('home.serviceArea', 'Service Area')}: <strong className="text-slate-800">Moulvibazar Sadar</strong></span>
-              <Link href="/services/complete-house-electrical-wiring" className="text-brand-600 font-semibold hover:underline">
-                {t('home.bookTech', 'Book Tech')}
-              </Link>
-            </div>
-          </div>
-
-          {/* Tech 2 */}
-          <div className="card-premium p-6 flex flex-col justify-between space-y-4">
-            <div className="flex items-start gap-4">
-              <img
-                src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80"
-                alt="Tariqul Islam"
-                loading="lazy"
-                decoding="async"
-                className="w-14 h-14 rounded-2xl object-cover border-2 border-purple-200"
-              />
-              <div className="flex-1">
-                <div className="flex items-center gap-1.5">
-                  <h4 className="font-bold text-slate-900 text-sm">Tariqul Islam</h4>
-                  <span className="inline-flex items-center text-[10px] bg-brand-50 text-brand-600 font-bold px-1.5 py-0.5 rounded">
-                    {t('common.verified', 'Verified')}
-                  </span>
-                </div>
-                <p className="text-xs text-purple-600 font-medium">CCTV &amp; Network Specialist &bull; 5 Yrs Exp</p>
-                <div className="flex items-center gap-1 text-amber-500 text-xs mt-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-500" />
-                  <span className="font-bold text-slate-800">4.85</span>
-                  <span className="text-slate-400 text-[11px]">(31 {t('home.completedJobs', 'Completed Jobs')})</span>
-                </div>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Certified Dahua &amp; Hikvision technician. Expert in DVR/NVR configuration and Wi-Fi router coverage.
-            </p>
-
-            <div className="flex flex-wrap gap-1.5">
-              <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">CCTV Security</span>
-              <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">Wi-Fi Setup</span>
-              <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">Laptop Repair</span>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span className="text-slate-500">{t('home.serviceArea', 'Service Area')}: <strong className="text-slate-800">Kusumbag &amp; Sreemangal</strong></span>
-              <Link href="/services/cctv-camera-installation-setup" className="text-brand-600 font-semibold hover:underline">
-                {t('home.bookTech', 'Book Tech')}
-              </Link>
-            </div>
-          </div>
-
-          {/* Become a Technician Frosted Card */}
-          <div className="rounded-3xl border-2 border-dashed border-brand-400/50 bg-white/60 backdrop-blur-xl p-6 flex flex-col justify-between space-y-4 text-center shadow-lg shadow-brand-500/5 hover:border-brand-500 transition-all duration-300">
-            <div className="space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-brand-400 text-white flex items-center justify-center mx-auto shadow-md shadow-brand-500/30 border border-white/20">
-                <Wrench className="w-6 h-6" />
-              </div>
-              <h4 className="font-extrabold text-slate-900 text-base">{t('home.joinNetworkTitle', 'Are You a Skilled Technician?')}</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {t('home.joinNetworkDesc', 'Join NEED ELECTRO network. Receive confirmed local service requests, build your profile, and receive fast payouts to your digital wallet.')}
-              </p>
-            </div>
-            <div>
-              <Link href="/become-a-technician" className="btn-primary w-full text-xs py-2.5">
-                {t('home.joinNetworkBtn', 'Join Verified Network')}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. NATIONWIDE COVERAGE SECTION - Glass Dark Panel */}
-      <section className="glass-card-dark text-white py-14 relative overflow-hidden content-deferred">
-        <div className="absolute -top-24 left-1/4 w-96 h-96 bg-[radial-gradient(circle,rgba(8,127,229,0.18)_0%,rgba(8,127,229,0)_70%)] pointer-events-none" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="space-y-2 text-center md:text-left">
-              <span className="text-xs font-bold uppercase tracking-wider text-brand-400">{t('home.nationwideTag', 'Bangladesh-Wide Coverage')}</span>
-              <h2 className="text-2xl font-extrabold text-white">{t('home.nationwideTitle', 'Serving All 64 Districts Nationwide')}</h2>
-              <p className="text-xs text-slate-300 max-w-xl">
-                {t('home.nationwideDesc', 'Fast courier delivery of genuine laptops, computers, CCTV surveillance kits, and networking equipment to all 64 districts. On-site technical support available in verified regional hubs.')}
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row items-center gap-3">
-              <Link
-                href="/locations"
-                className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition shadow-lg shadow-brand-600/30 flex items-center gap-2"
-              >
-                <MapPin className="w-4 h-4" />
-                <span>{t('home.nationwideBtn', 'Explore 64 Districts Coverage')}</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6.5. PHYSICAL SHOWROOM & SERVICE HUB SECTION */}
-      <ShowroomInfoSection />
-
-      {/* 7. NEED HELP / HOTLINE CALLOUT - Frosted Gradient Sheen Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 content-deferred">
-        <div className="bg-gradient-to-r from-brand-600/90 via-brand-700/90 to-slate-900/90 backdrop-blur-md text-white rounded-3xl p-6 sm:p-10 md:p-12 shadow-2xl border border-white/20 flex flex-col md:flex-row items-center justify-between gap-6 sm:gap-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-[radial-gradient(circle,rgba(56,189,248,0.22)_0%,rgba(56,189,248,0)_70%)] pointer-events-none" />
-          
-          <div className="space-y-3 text-center md:text-left relative z-10 w-full">
-            <span className="inline-block px-3.5 py-1 rounded-full text-[11px] font-bold bg-white/20 backdrop-blur-md border border-white/30 text-white">
-              {t('home.hotlineTag', 'NEED HELP? WE ARE HERE 7 DAYS A WEEK')}
+            <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+              Buying Guides &amp; Comparisons
             </span>
-            <h2 className="text-xl sm:text-3xl font-black text-white">
-              {t('home.hotlineTitle', 'Speak Directly With Our Electrical & Tech Engineers')}
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+              Helpful Guides for Bangladesh Buyers
             </h2>
-            <p className="text-xs sm:text-sm text-brand-100 max-w-lg mx-auto md:mx-0">
-              {t('home.hotlineDesc', 'Have questions about wiring safety, computer repairs, or warranty claims? Call our direct hotline or connect with our support desk online.')}
+          </div>
+          <Link
+            href="/blog"
+            className="text-xs sm:text-sm font-bold text-brand-600 hover:underline flex items-center gap-1"
+          >
+            All Guides <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {BLOG_GUIDES.slice(0, 3).map((guide) => (
+            <Link
+              key={guide.slug}
+              href={`/blog/${guide.slug}`}
+              className="bg-white rounded-2xl border border-slate-200 hover:border-brand-400 p-5 space-y-2.5 transition hover:shadow-md"
+            >
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span className="font-bold text-brand-600 flex items-center gap-1">
+                  <BookOpen className="w-3.5 h-3.5" /> {guide.category}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Clock className="w-3 h-3" /> {guide.readTime}
+                </span>
+              </div>
+              <h3 className="text-sm font-black text-slate-900 leading-snug">
+                {guide.title}
+              </h3>
+              <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                {guide.excerpt}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 7. HOMEPAGE FAQs (AEO/GEO) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-5">
+        <div className="flex items-end justify-between">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+              Quick Answers
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+              Frequently Asked Questions
+            </h2>
+          </div>
+          <Link href="/faq" className="text-xs sm:text-sm font-bold text-brand-600 hover:underline">
+            View All FAQs &rarr;
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {HOME_FAQS.map((faq) => (
+            <div
+              key={faq.q}
+              className="bg-white rounded-2xl border border-slate-200 p-5 space-y-1.5"
+            >
+              <h3 className="text-sm font-bold text-slate-900 flex items-start gap-2">
+                <HelpCircle className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
+                <span>{faq.q}</span>
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed pl-6">{faq.a}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 8. SHOWROOM & NATIONWIDE DELIVERY CALLOUT */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pb-12">
+        <div className="bg-gradient-to-r from-[#002B5B] via-slate-900 to-brand-950 text-white rounded-3xl p-6 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-2xl">
+          <div className="space-y-2.5 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-brand-300">
+              <MapPin className="w-3.5 h-3.5" /> Physical Showroom &amp; Nationwide Delivery
+            </span>
+            <h2 className="text-xl sm:text-3xl font-black">
+              Visit Our Moulvibazar Showroom or Order Online Anywhere in Bangladesh
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <strong>Showroom Address:</strong> {BUSINESS_CONFIG.showroom.fullAddress} &bull;{' '}
+              <strong>Hotline:</strong> {BUSINESS_CONFIG.contact.phone} &bull;{' '}
+              Nationwide courier delivery available across all 64 districts.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 relative z-10 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full lg:w-auto">
             <a
-              href="tel:01733983752"
-              className="btn-secondary w-full sm:w-auto justify-center text-sm py-3 px-6 text-brand-700 font-bold bg-white/95 hover:bg-white shadow-lg"
+              href={`tel:${BUSINESS_CONFIG.contact.phoneRaw}`}
+              className="btn-primary text-xs py-3 px-5 justify-center inline-flex items-center gap-2"
             >
-              <PhoneCall className="w-4 h-4 mr-2 text-brand-600 shrink-0" />
-              01733 983752
+              <PhoneCall className="w-4 h-4" />
+              Call {BUSINESS_CONFIG.contact.phone}
             </a>
             <Link
-              href="/contact"
-              className="w-full sm:w-auto text-center px-5 py-3 rounded-xl border border-white/40 bg-white/10 backdrop-blur-md text-white hover:bg-white/20 text-sm font-semibold transition shadow-xs"
+              href="/moulvibazar-showroom"
+              className="px-5 py-3 rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-bold text-center transition"
             >
-              {t('home.contactSupportBtn', 'Contact Support Desk')}
+              Showroom Details
             </Link>
           </div>
         </div>

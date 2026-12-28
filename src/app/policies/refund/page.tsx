@@ -5,7 +5,10 @@ import { RotateCcw, ShieldCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Refund & Return Policy | NEED ELECTRO',
-  description: 'Learn about NEED ELECTRO return, replacement, and service refund policies.',
+  description: 'Learn about NEED ELECTRO 7-day return, replacement, and service refund policies in Bangladesh.',
+  alternates: {
+    canonical: 'https://www.needelectro.store/policies/refund',
+  },
 };
 
 export default function RefundPolicyPage() {

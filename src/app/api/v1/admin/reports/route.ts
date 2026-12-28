@@ -3,44 +3,59 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
   try {
-    const orders = await prisma.order.findMany({
-      select: {
-        id: true,
-        orderNumber: true,
-        subtotal: true,
-        totalAmount: true,
-        paymentStatus: true,
-        paymentMethod: true,
-        status: true,
-        createdAt: true,
-      },
-    });
-
-    const bookings = await prisma.booking.findMany({
-      select: {
-        id: true,
-        bookingNumber: true,
-        totalAmount: true,
-        paymentStatus: true,
-        status: true,
-        createdAt: true,
-      },
-    });
-
-    const products = await prisma.product.findMany({
-      select: {
-        id: true,
-        name: true,
-        stock: true,
-        price: true,
-      },
-    });
-
-    const rawTechnicians = await prisma.technicianProfile.findMany({
-      include: {
-        user: { select: { name: true } },
-      },
-    });
+    const [orders, bookings, products, categories, orderItems, rawTechnicians] = await Promise.all([
+      prisma.order.findMany({
+        select: {
+          id: true,
+          orderNumber: true,
+          subtotal: true,
+          totalAmount: true,
+          paymentStatus: true,
+          paymentMethod: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+      prisma.booking.findMany({
+        select: {
+          id: true,
+          bookingNumber: true,
+          totalAmount: true,
+          paymentStatus: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+      prisma.product.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          stock: true,
+          price: true,
+          discountPrice: true,
+          categoryId: true,
+        },
+      }),
+      prisma.productCategory.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, name: true, slug: true, sortOrder: true },
+      }),
+      prisma.orderItem.findMany({
+        select: {
+          quantity: true,
+          totalPrice: true,
+          product: { select: { categoryId: true } },
+          order: { select: { status: true } },
+        },
+      }),
+      prisma.technicianProfile.findMany({
+        include: {
+          user: { select: { name: true } },
+        },
+      }),
+    ]);
 
     const technicians = rawTechnicians.map((t: any) => ({
       id: t.id,
@@ -50,6 +65,41 @@ export async function GET(req: NextRequest) {
       walletBalance: t.walletBalance || 0,
     }));
 
+    // Build standardized 24-category analytics breakdown
+    const categoryAnalytics = categories.map((cat) => {
+      const catProducts = products.filter((p) => p.categoryId === cat.id);
+      const totalStock = catProducts.reduce((sum, p) => sum + Math.max(0, p.stock), 0);
+      const lowStockCount = catProducts.filter((p) => p.stock > 0 && p.stock <= 5).length;
+      const outOfStockCount = catProducts.filter((p) => p.stock <= 0).length;
+      const stockValuation = catProducts.reduce(
+        (sum, p) => sum + (p.discountPrice ?? p.price) * Math.max(0, p.stock),
+        0
+      );
+
+      const catSales = orderItems.filter(
+        (oi) =>
+          oi.product?.categoryId === cat.id &&
+          oi.order?.status !== "CANCELLED" &&
+          oi.order?.status !== "REFUNDED"
+      );
+      const unitsSold = catSales.reduce((sum, oi) => sum + (oi.quantity || 0), 0);
+      const revenue = catSales.reduce((sum, oi) => sum + (oi.totalPrice || 0), 0);
+
+      return {
+        id: cat.id,
+        sortOrder: cat.sortOrder,
+        name: cat.name,
+        slug: cat.slug,
+        productCount: catProducts.length,
+        totalStock,
+        lowStockCount,
+        outOfStockCount,
+        stockValuation,
+        unitsSold,
+        revenue,
+      };
+    });
+
     const totalProductRevenue = orders
       .filter((o: any) => o.paymentStatus === "PAID")
       .reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
@@ -58,20 +108,19 @@ export async function GET(req: NextRequest) {
       .filter((b: any) => b.paymentStatus === "PAID")
       .reduce((sum: number, b: any) => sum + (b.totalAmount || 0), 0);
 
-    const totalOrdersCount = orders.length;
-    const totalBookingsCount = bookings.length;
-
     return NextResponse.json({
       success: true,
       summary: {
         totalRevenue: totalProductRevenue + totalServiceRevenue,
         productRevenue: totalProductRevenue,
         serviceRevenue: totalServiceRevenue,
-        totalOrders: totalOrdersCount,
-        totalBookings: totalBookingsCount,
+        totalOrders: orders.length,
+        totalBookings: bookings.length,
         totalProducts: products.length,
+        totalCategories: categories.length,
         totalTechnicians: technicians.length,
       },
+      categoryAnalytics,
       orders,
       bookings,
       technicians,

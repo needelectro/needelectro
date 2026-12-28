@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
 import { verifyToken } from '@/lib/auth';
+import { isOfficialCategorySlug } from '@/lib/config/categories';
 
 export async function GET(req: NextRequest) {
   try {
     const [categories, brands, serviceCategories] = await Promise.all([
       prisma.productCategory.findMany({
+        where: { isActive: true },
         include: { _count: { select: { products: true } } },
         orderBy: { sortOrder: 'asc' },
       }),
@@ -61,7 +63,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, category: cat });
     }
 
-    // Default: Product Category
+    // Default: Product Category — enforce official 24-category standard
+    if (!isOfficialCategorySlug(generatedSlug)) {
+      return NextResponse.json(
+        {
+          error:
+            'Product categories are locked to the 24 official NEED ELECTRO standard categories to prevent duplicates across E-Commerce, ERP, and POS.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.productCategory.findUnique({ where: { slug: generatedSlug } });
+    if (existing) {
+      return NextResponse.json(
+        { error: `Category '${existing.name}' already exists.` },
+        { status: 409 }
+      );
+    }
+
     const category = await prisma.productCategory.create({
       data: { name, slug: generatedSlug, description, imageUrl },
     });
@@ -111,11 +131,14 @@ export async function PATCH(req: NextRequest) {
         },
       });
     } else {
+      const existingPc = await prisma.productCategory.findUnique({ where: { id } });
+      if (!existingPc) {
+        return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+      }
+      // Preserve official standardized name and slug; allow updating description and imageUrl
       updatedRecord = await prisma.productCategory.update({
         where: { id },
         data: {
-          ...(name && { name }),
-          ...(slug && { slug }),
           ...(description !== undefined && { description }),
           ...(imageUrl !== undefined && { imageUrl }),
         },
@@ -187,6 +210,12 @@ export async function DELETE(req: NextRequest) {
         where: { id },
         include: { _count: { select: { products: true } } },
       });
+      if (pc && isOfficialCategorySlug(pc.slug)) {
+        return NextResponse.json(
+          { error: `Cannot delete official NEED ELECTRO category '${pc.name}'.` },
+          { status: 400 }
+        );
+      }
       if (pc && pc._count.products > 0) {
         return NextResponse.json(
           { error: `Cannot delete category '${pc.name}'. It is linked to ${pc._count.products} catalog products.` },

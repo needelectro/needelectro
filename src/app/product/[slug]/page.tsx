@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import prisma from '@/lib/db';
 import ProductDetailClient from './ProductDetailClient';
+import { BUSINESS_CONFIG } from '@/lib/config/business';
+
+export const revalidate = 120;
 
 interface ProductPageProps {
   params: Promise<{
@@ -17,17 +20,21 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     include: { category: true, brand: true },
   });
 
-  if (!product) {
+  if (!product || !product.isActive || product.approvalStatus !== 'APPROVED') {
     return {
-      title: 'Product Not Found | NEED ELECTRO',
+      title: 'Product Not Found',
+      robots: { index: false, follow: false },
     };
   }
 
   const effectivePrice = product.discountPrice ?? product.price;
-  const title = product.name;
-  const description = `Buy ${product.name} at NEED ELECTRO. Genuine specifications, current price ৳${effectivePrice.toLocaleString('en-BD')}, ${product.warrantyPeriodMonths} months official warranty, and fast doorstep delivery across Bangladesh.`;
+  const brandPrefix = product.brand?.name && !product.name.toLowerCase().includes(product.brand.name.toLowerCase())
+    ? `${product.brand.name} `
+    : '';
+  const title = `${brandPrefix}${product.name} Price in Bangladesh`;
+  const description = `Buy ${brandPrefix}${product.name} in Bangladesh at NEED ELECTRO for ৳${effectivePrice.toLocaleString('en-BD')}. ${product.warrantyPeriodMonths} months warranty, quality-tested at our Moulvibazar showroom with nationwide 64-district delivery.`;
   const canonicalUrl = `https://www.needelectro.store/product/${product.slug}`;
-  const images = product.images ? product.images.split(',') : [];
+  const images = product.images ? product.images.split(',').map((s) => s.trim()).filter(Boolean) : [];
   const primaryImage = images[0] || 'https://www.needelectro.store/brand/needelectro-logo.png';
 
   return {
@@ -37,7 +44,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
       canonical: canonicalUrl,
     },
     openGraph: {
-      title,
+      title: `${title} | NEED ELECTRO`,
       description,
       url: canonicalUrl,
       type: 'website',
@@ -50,7 +57,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: `${title} | NEED ELECTRO`,
       description,
       images: [primaryImage],
     },
@@ -73,11 +80,13 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     },
   });
 
-  if (!product) {
+  if (!product || !product.isActive || product.approvalStatus !== 'APPROVED') {
     notFound();
   }
 
-  const imageList = product.images ? product.images.split(',') : [];
+  const imageList = product.images
+    ? product.images.split(',').map((s) => s.trim()).filter(Boolean)
+    : [];
   let parsedSpecs: Record<string, any> = {};
   if (product.specifications) {
     try {
@@ -95,13 +104,27 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
 
   const effectivePrice = product.discountPrice ?? product.price;
   const canonicalUrl = `https://www.needelectro.store/product/${product.slug}`;
+  const nextYear = new Date().getFullYear() + 1;
 
-  // Structured Data: Product + Offer
+  // Genuine reviews only — NEVER fabricate ratings
+  const approvedReviews = product.reviews || [];
+  const hasGenuineReviews = approvedReviews.length > 0;
+  const avgRating = hasGenuineReviews
+    ? Number(
+        (
+          approvedReviews.reduce((acc, r) => acc + (r.rating || 0), 0) /
+          approvedReviews.length
+        ).toFixed(1)
+      )
+    : null;
+
+  // Structured Data: Product + Offer (+ genuine Review/AggregateRating only when real reviews exist)
   const productSchema: Record<string, any> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
-    image: imageList,
+    model: product.name,
+    image: imageList.length > 0 ? imageList : ['https://www.needelectro.store/brand/needelectro-logo.png'],
     description: product.shortDescription || product.description,
     sku: product.sku,
     brand: {
@@ -113,7 +136,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       url: canonicalUrl,
       priceCurrency: 'BDT',
       price: effectivePrice,
-      priceValidUntil: '2027-12-31',
+      priceValidUntil: `${nextYear}-12-31`,
       itemCondition:
         product.condition === 'REFURBISHED'
           ? 'https://schema.org/RefurbishedCondition'
@@ -128,6 +151,29 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       },
     },
   };
+
+  if (hasGenuineReviews && avgRating !== null) {
+    productSchema.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: avgRating,
+      reviewCount: approvedReviews.length,
+    };
+    productSchema.review = approvedReviews.slice(0, 5).map((r) => ({
+      '@type': 'Review',
+      author: {
+        '@type': 'Person',
+        name: r.customer?.user?.name || 'Verified Customer',
+      },
+      datePublished: r.createdAt.toISOString().split('T')[0],
+      reviewBody: r.comment,
+      reviewRating: {
+        '@type': 'Rating',
+        ratingValue: r.rating,
+        bestRating: 5,
+        worstRating: 1,
+      },
+    }));
+  }
 
   // Structured Data: BreadcrumbList
   const breadcrumbSchema = {
@@ -152,7 +198,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
               '@type': 'ListItem',
               position: 3,
               name: product.category.name,
-              item: `https://www.needelectro.store/shop?category=${product.category.slug}`,
+              item: `https://www.needelectro.store/category/${product.category.slug}`,
             },
             {
               '@type': 'ListItem',
@@ -172,7 +218,32 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     ],
   };
 
-  // Fetch related and compatible products from same category
+  const productFaqs = [
+    {
+      q: `What is the price of ${product.name} in Bangladesh?`,
+      a: `The current price of ${product.name} at NEED ELECTRO is ৳${effectivePrice.toLocaleString('en-BD')}.`,
+    },
+    {
+      q: `Does ${product.name} include a warranty?`,
+      a: `Yes, this product comes with ${product.warrantyPeriodMonths} months warranty tracked digitally by serial number, plus our 7-day replacement assurance for defective or DOA units.`,
+    },
+    {
+      q: `Can I buy ${product.name} with nationwide delivery or showroom pickup?`,
+      a: `Yes. You can order online for delivery across all 64 districts of Bangladesh (৳60 inside Moulvibazar in 24–48 hrs; ৳120 nationwide in 3–5 days) or inspect and collect it at our showroom: ${BUSINESS_CONFIG.showroom.fullAddress}.`,
+    },
+  ];
+
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: productFaqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
+
+  // Fetch related products from same category
   let relatedProducts: any[] = [];
   try {
     relatedProducts = await prisma.product.findMany({
@@ -180,6 +251,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         categoryId: product.categoryId,
         id: { not: product.id },
         isActive: true,
+        approvalStatus: 'APPROVED',
       },
       take: 4,
       include: {
@@ -202,7 +274,15 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <ProductDetailClient product={formattedProduct} relatedProducts={relatedProducts} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+      <ProductDetailClient
+        product={formattedProduct}
+        relatedProducts={relatedProducts}
+        productFaqs={productFaqs}
+      />
     </>
   );
 }

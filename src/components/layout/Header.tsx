@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/context/AuthContext';
 import { useCart } from '@/lib/context/CartContext';
 import BrandLogo from '@/components/common/BrandLogo';
 import TechnicianHeader from '@/components/layout/TechnicianHeader';
+import CategoryNavStrip from '@/components/layout/CategoryNavStrip';
 import {
   Home,
   Search,
@@ -686,6 +687,9 @@ export default function Header() {
           </div>
         )}
       </header>
+
+      {/* ═══ OFFICIAL 24 PRODUCT CATEGORIES NAVIGATION BAR ═══ */}
+      <CategoryNavStrip />
     </>
   );
 }

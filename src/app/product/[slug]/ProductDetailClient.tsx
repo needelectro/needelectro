@@ -26,9 +26,10 @@ import ProductCard from '@/components/common/ProductCard';
 interface ProductDetailClientProps {
   product: any;
   relatedProducts?: any[];
+  productFaqs?: { q: string; a: string }[];
 }
 
-export default function ProductDetailClient({ product, relatedProducts = [] }: ProductDetailClientProps) {
+export default function ProductDetailClient({ product, relatedProducts = [], productFaqs = [] }: ProductDetailClientProps) {
   const router = useRouter();
   const { addToCart } = useCart();
 
@@ -101,7 +102,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
         {product.category && (
           <>
             <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-            <Link href={`/shop?category=${product.category.slug}`} className="hover:text-brand-600 transition">
+            <Link href={`/category/${product.category.slug}`} className="hover:text-brand-600 transition">
               {product.category.name}
             </Link>
           </>
@@ -121,7 +122,8 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
           >
             <img
               src={images[activeImageIndex]}
-              alt={product.name}
+              alt={`${product.brand?.name ? product.brand.name + ' ' : ''}${product.name}`}
+              fetchPriority="high"
               decoding="async"
               className="max-h-full max-w-full object-contain transition-all duration-300"
             />
@@ -318,8 +320,13 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
             <div className="flex items-start gap-2.5">
               <PackageCheck className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
               <div>
-                <strong className="text-slate-800">Quality Verified &amp; Tested</strong>
-                <p className="text-[11px] text-slate-500">Inspected at NEED ELECTRO Technology Center before dispatch.</p>
+                <strong className="text-slate-800">Showroom Pickup &amp; EMI Inquiry</strong>
+                <p className="text-[11px] text-slate-500">
+                  Inspect at MR Plaza, Shop No: 4, Kusumbag, Moulvibazar.{' '}
+                  <Link href="/emi" className="text-brand-600 font-semibold hover:underline">
+                    Check EMI eligibility &rarr;
+                  </Link>
+                </p>
               </div>
             </div>
           </div>
@@ -413,6 +420,53 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
           </div>
         )}
       </div>
+
+      {/* Genuine Customer Reviews */}
+      <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-black text-slate-900">Verified Customer Reviews</h2>
+          <span className="text-xs text-slate-500">
+            {product.reviews && product.reviews.length > 0
+              ? `${product.reviews.length} verified ${product.reviews.length === 1 ? 'review' : 'reviews'}`
+              : 'No verified reviews yet'}
+          </span>
+        </div>
+        {product.reviews && product.reviews.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {product.reviews.map((rev: any) => (
+              <div key={rev.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900">{rev.customer?.user?.name || 'Verified Buyer'}</span>
+                  <span className="flex items-center gap-1 text-xs font-bold text-amber-600">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    {rev.rating}/5
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">{rev.comment}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">
+            This product does not have any customer reviews yet. Verified buyers can leave a review after delivery.
+          </p>
+        )}
+      </div>
+
+      {/* Product FAQs */}
+      {productFaqs.length > 0 && (
+        <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+          <h2 className="text-base sm:text-lg font-black text-slate-900">Frequently Asked Questions</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {productFaqs.map((faq) => (
+              <div key={faq.q} className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                <h3 className="text-xs font-bold text-slate-900">{faq.q}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{faq.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Related Products Grid */}
       {relatedProducts.length > 0 && (

@@ -5,7 +5,10 @@ import { Wrench, ShieldAlert, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Service Policy & Safety Standards | NEED ELECTRO',
-  description: 'Understand NEED ELECTRO safety standards, technician code of conduct, and service guarantees.',
+  description: 'Understand NEED ELECTRO safety standards, technician code of conduct, and 30-day workmanship guarantees.',
+  alternates: {
+    canonical: 'https://www.needelectro.store/policies/service',
+  },
 };
 
 export default function ServicePolicyPage() {

@@ -5,9 +5,12 @@ import { Shield, Search, AlertCircle, CheckCircle2, Clock, Phone, ChevronRight, 
 import WarrantyCheckForm from './WarrantyCheckForm';
 
 export const metadata: Metadata = {
-  title: 'Warranty Check & Registration | NEED ELECTRO – Moulvibazar',
+  title: 'Warranty Policy, Check & Registration | NEED ELECTRO',
   description:
-    'Check your NEED ELECTRO product warranty status by serial number or invoice, register a new device, or submit a warranty claim.',
+    'Check your NEED ELECTRO product warranty status by serial number or invoice. Understand Manufacturer Warranty, NEED ELECTRO Service Warranty, and 7-Day Replacement Guarantee.',
+  alternates: {
+    canonical: 'https://www.needelectro.store/warranty',
+  },
 };
 
 const WARRANTY_STEPS = [
@@ -70,6 +73,31 @@ export default function WarrantyPage() {
           <p className="text-xs text-slate-500">Search by serial number, invoice number, or order ID</p>
         </div>
         <WarrantyCheckForm />
+      </section>
+
+      {/* Warranty Tiers Distinction */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="glass-card rounded-3xl p-6 space-y-2 border border-white/80">
+          <span className="text-[10px] font-black uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-1 rounded-full">Manufacturer</span>
+          <h3 className="text-sm font-black text-slate-900">Manufacturer Warranty</h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Official brand warranty provided by hardware manufacturers (HP, Dell, Microsoft, Dahua, TP-Link, etc.) as stated on the individual product page and invoice.
+          </p>
+        </div>
+        <div className="glass-card rounded-3xl p-6 space-y-2 border border-white/80">
+          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">NEED ELECTRO Service</span>
+          <h3 className="text-sm font-black text-slate-900">NEED ELECTRO Service Warranty</h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Direct hardware diagnostics and service support at our Moulvibazar showroom (MR Plaza, Shop No: 4, Kusumbag) for eligible products, plus 30-day workmanship coverage on completed services.
+          </p>
+        </div>
+        <div className="glass-card rounded-3xl p-6 space-y-2 border border-white/80">
+          <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full">Replacement</span>
+          <h3 className="text-sm font-black text-slate-900">7-Day Replacement Guarantee</h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Items received damaged, dead-on-arrival, or incorrect may be reported within 7 days of delivery in original packaging with invoice for inspection and replacement.
+          </p>
+        </div>
       </section>
 
       {/* Warranty Coverage Table - Glass Container */}
