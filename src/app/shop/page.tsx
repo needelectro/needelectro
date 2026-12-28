@@ -22,42 +22,76 @@ export const metadata: Metadata = {
 };
 
 export default async function ShopPage() {
-  const [products, rawCategories, rawBrands] = await Promise.all([
-    prisma.product.findMany({
-      where: { isActive: true, approvalStatus: 'APPROVED' },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        sku: true,
-        shortDescription: true,
-        price: true,
-        discountPrice: true,
-        stock: true,
-        condition: true,
-        warrantyPeriodMonths: true,
-        images: true,
-        isFeatured: true,
-        createdAt: true,
-        category: { select: { id: true, name: true, slug: true } },
-        brand: { select: { id: true, name: true, slug: true } },
-      },
-      orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
-    }),
-    prisma.productCategory.findMany({
-      where: { isActive: true },
-      include: {
-        _count: { select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } } },
-      },
-      orderBy: { sortOrder: 'asc' },
-    }),
-    prisma.brand.findMany({
-      include: {
-        _count: { select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } } },
-      },
-      orderBy: { name: 'asc' },
-    }),
-  ]);
+  let products: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    sku: string;
+    shortDescription: string | null;
+    price: number;
+    discountPrice: number | null;
+    stock: number;
+    condition: string;
+    warrantyPeriodMonths: number;
+    images: string;
+    isFeatured: boolean;
+    createdAt: Date;
+    category: { id: string; name: string; slug: string };
+    brand: { id: string; name: string; slug: string } | null;
+  }> = [];
+  let rawCategories: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    _count: { products: number };
+  }> = [];
+  let rawBrands: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    _count: { products: number };
+  }> = [];
+
+  try {
+    [products, rawCategories, rawBrands] = await Promise.all([
+      prisma.product.findMany({
+        where: { isActive: true, approvalStatus: 'APPROVED' },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          sku: true,
+          shortDescription: true,
+          price: true,
+          discountPrice: true,
+          stock: true,
+          condition: true,
+          warrantyPeriodMonths: true,
+          images: true,
+          isFeatured: true,
+          createdAt: true,
+          category: { select: { id: true, name: true, slug: true } },
+          brand: { select: { id: true, name: true, slug: true } },
+        },
+        orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+      }),
+      prisma.productCategory.findMany({
+        where: { isActive: true },
+        include: {
+          _count: { select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } } },
+        },
+        orderBy: { sortOrder: 'asc' },
+      }),
+      prisma.brand.findMany({
+        include: {
+          _count: { select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } } },
+        },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
+  } catch (error) {
+    console.error('[ShopPage] Error fetching catalog data:', error);
+  }
 
   const formattedProducts = products.map((p) => ({
     ...p,

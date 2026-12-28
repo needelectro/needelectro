@@ -56,13 +56,22 @@ const SHOWROOM_FAQS = [
   },
 ];
 
-export default async function MoulvibazarShowroomPage() {
-  const featuredProducts = await prisma.product.findMany({
+async function fetchShowroomProducts() {
+  return prisma.product.findMany({
     where: { isActive: true, approvalStatus: 'APPROVED' },
     include: { brand: true, category: true },
     orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
     take: 8,
   });
+}
+
+export default async function MoulvibazarShowroomPage() {
+  let featuredProducts: Awaited<ReturnType<typeof fetchShowroomProducts>> = [];
+  try {
+    featuredProducts = await fetchShowroomProducts();
+  } catch (error) {
+    console.error('[MoulvibazarShowroomPage] Error fetching featured products:', error);
+  }
 
   const localBusinessSchema = {
     '@context': 'https://schema.org',

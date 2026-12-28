@@ -59,48 +59,58 @@ const HOME_FAQS = [
   },
 ];
 
+async function fetchHomeData() {
+  return Promise.all([
+    prisma.product.findMany({
+      where: { isActive: true, approvalStatus: 'APPROVED', isFeatured: true },
+      include: { brand: true, category: true },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+    }),
+    prisma.product.findMany({
+      where: { isActive: true, approvalStatus: 'APPROVED' },
+      include: { brand: true, category: true },
+      orderBy: { createdAt: 'desc' },
+      take: 4,
+    }),
+    prisma.productCategory.findMany({
+      where: { isActive: true },
+      include: {
+        _count: {
+          select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } },
+        },
+      },
+      orderBy: { sortOrder: 'asc' },
+    }),
+    prisma.brand.findMany({
+      include: {
+        _count: {
+          select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } },
+        },
+      },
+      orderBy: { name: 'asc' },
+    }),
+    prisma.service.findMany({
+      where: { isActive: true },
+      include: { category: true },
+      orderBy: { sortOrder: 'asc' },
+      take: 4,
+    }),
+    prisma.product.count({
+      where: { isActive: true, approvalStatus: 'APPROVED' },
+    }),
+  ]);
+}
+
 export default async function HomePage() {
+  let homeData: Awaited<ReturnType<typeof fetchHomeData>> = [[], [], [], [], [], 0];
+  try {
+    homeData = await fetchHomeData();
+  } catch (error) {
+    console.error('[HomePage] Error fetching homepage data:', error);
+  }
   const [featuredProducts, latestProducts, categories, brands, services, totalActiveProducts] =
-    await Promise.all([
-      prisma.product.findMany({
-        where: { isActive: true, approvalStatus: 'APPROVED', isFeatured: true },
-        include: { brand: true, category: true },
-        orderBy: { createdAt: 'desc' },
-        take: 8,
-      }),
-      prisma.product.findMany({
-        where: { isActive: true, approvalStatus: 'APPROVED' },
-        include: { brand: true, category: true },
-        orderBy: { createdAt: 'desc' },
-        take: 4,
-      }),
-      prisma.productCategory.findMany({
-        where: { isActive: true },
-        include: {
-          _count: {
-            select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } },
-          },
-        },
-        orderBy: { sortOrder: 'asc' },
-      }),
-      prisma.brand.findMany({
-        include: {
-          _count: {
-            select: { products: { where: { isActive: true, approvalStatus: 'APPROVED' } } },
-          },
-        },
-        orderBy: { name: 'asc' },
-      }),
-      prisma.service.findMany({
-        where: { isActive: true },
-        include: { category: true },
-        orderBy: { sortOrder: 'asc' },
-        take: 4,
-      }),
-      prisma.product.count({
-        where: { isActive: true, approvalStatus: 'APPROVED' },
-      }),
-    ]);
+    homeData;
 
   const activeBrands = brands.filter((b) => b._count.products > 0);
   const displayFeatured = featuredProducts.length > 0 ? featuredProducts : latestProducts;
