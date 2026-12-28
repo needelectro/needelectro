@@ -3,6 +3,11 @@ const nextConfig = {
   reactStrictMode: true,
   compress: true,
   poweredByHeader: false,
+  env: {
+    NEXT_PUBLIC_GIT_SHA: process.env.NEXT_PUBLIC_GIT_SHA || process.env.GITHUB_SHA || 'local',
+    NEXT_PUBLIC_DEPLOYED_AT: process.env.NEXT_PUBLIC_DEPLOYED_AT || new Date().toISOString(),
+    NEXT_PUBLIC_DEPLOY_ENV: process.env.NEXT_PUBLIC_DEPLOY_ENV || process.env.NODE_ENV || 'production',
+  },
   serverExternalPackages: ['@prisma/client', 'prisma'],
   images: {
     formats: ['image/avif', 'image/webp'],

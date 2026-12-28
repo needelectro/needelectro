@@ -1,0 +1,9 @@
+# NEED ELECTRO — Official Supabase CLI Project Configuration
+project_id = "need-electro"
+
+[db]
+major_version = 15
+
+[db.migrations]
+enabled = true
+schema_paths = []
