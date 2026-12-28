@@ -68,11 +68,18 @@ jobs:
           NEXT_PUBLIC_DEPLOYED_AT: ${{ steps.meta.outputs.timestamp }}
           NEXT_PUBLIC_DEPLOY_ENV: "production"
 
+      - name: Package OpenNext artifact archive
+        run: |
+          test -f .open-next/worker.js
+          tar -czf open-next-production.tar.gz .open-next
+          ls -lh open-next-production.tar.gz
+
       - name: Upload built OpenNext artifact
         uses: actions/upload-artifact@v4
         with:
           name: open-next-production
-          path: .open-next
+          path: open-next-production.tar.gz
+          if-no-files-found: error
           retention-days: 3
 
   supabase-migrate:
@@ -133,7 +140,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: open-next-production
-          path: .open-next
+          path: .
+
+      - name: Extract OpenNext artifact
+        run: |
+          tar -xzf open-next-production.tar.gz
+          test -f .open-next/worker.js
+          ls -la .open-next
 
       - name: Verify Cloudflare secrets configured
         env:

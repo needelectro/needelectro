@@ -15,7 +15,13 @@
     }
   ],
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    },
+    "traces": {
+      "enabled": true
+    }
   },
   "vars": {
     "CLOUDFLARE_WORKERS": "true",
