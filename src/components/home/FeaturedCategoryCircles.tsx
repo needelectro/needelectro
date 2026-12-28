@@ -110,6 +110,7 @@ export default function FeaturedCategoryCircles() {
 
           <Link
             href="/shop"
+            prefetch={false}
             className="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1 transition-colors"
           >
             <span>{language === 'bn' ? 'সবগুলো' : 'View All'}</span>
@@ -129,6 +130,7 @@ export default function FeaturedCategoryCircles() {
             <Link
               key={idx}
               href={cat.slug}
+              prefetch={false}
               className="group flex flex-col items-center text-center shrink-0 w-24 sm:w-28 p-2 rounded-2xl hover:bg-white/80 hover:shadow-xs transition-all duration-200"
             >
               <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full border flex items-center justify-center transition-all duration-300 shadow-xs group-hover:shadow-md group-hover:scale-105 ${cat.bg}`}>

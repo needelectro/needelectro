@@ -109,6 +109,7 @@ export default function QuickUtilityCards() {
             <Link
               key={idx}
               href={item.href}
+              prefetch={false}
               className="group shrink-0 w-[210px] xs:w-[235px] sm:w-[265px] relative overflow-hidden rounded-xl sm:rounded-2xl bg-white p-3 sm:p-4.5 border border-slate-200/90 shadow-xs hover:shadow-md hover:border-brand-300 transition-all duration-300 flex flex-col justify-between"
             >
               {/* Top row with Icon and Badge */}

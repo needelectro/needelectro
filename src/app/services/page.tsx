@@ -284,6 +284,7 @@ export default function ServicesPage() {
               <div className="p-3 pt-0 grid grid-cols-2 gap-1.5">
                 <Link
                   href={`/services/${service.slug}`}
+                  prefetch={false}
                   className="btn-secondary text-[10px] py-1.5 px-1 text-center rounded-lg"
                 >
                   Details

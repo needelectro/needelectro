@@ -351,6 +351,7 @@ export default async function DistrictLandingPage({ params }: PageProps) {
                   </span>
                   <Link
                     href={`/services/${service.slug}`}
+                    prefetch={false}
                     className="font-semibold text-brand-600 hover:text-brand-700"
                   >
                     Details &rarr;
@@ -403,6 +404,7 @@ export default async function DistrictLandingPage({ params }: PageProps) {
             <Link
               key={neighbor.id}
               href={`/locations/${neighbor.slug}`}
+              prefetch={false}
               className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-700 text-xs font-medium transition-colors"
             >
               {neighbor.name} ({neighbor.nameBn})

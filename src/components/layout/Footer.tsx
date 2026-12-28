@@ -44,27 +44,27 @@ export default function Footer() {
             <h4 className="text-sm font-bold text-white uppercase tracking-wider">Services</h4>
             <ul className="space-y-2 text-sm text-slate-400">
               <li>
-                <Link href="/services/complete-house-electrical-wiring" className="hover:text-white transition">
+                <Link href="/services/complete-house-electrical-wiring" prefetch={false} className="hover:text-white transition">
                   House Wiring
                 </Link>
               </li>
               <li>
-                <Link href="/services/cctv-camera-installation-setup" className="hover:text-white transition">
+                <Link href="/services/cctv-camera-installation-setup" prefetch={false} className="hover:text-white transition">
                   CCTV &amp; Security Setup
                 </Link>
               </li>
               <li>
-                <Link href="/services/laptop-desktop-hardware-servicing" className="hover:text-white transition">
+                <Link href="/services/laptop-desktop-hardware-servicing" prefetch={false} className="hover:text-white transition">
                   Laptop &amp; PC Servicing
                 </Link>
               </li>
               <li>
-                <Link href="/services/ips-ups-solar-inverter-installation" className="hover:text-white transition">
+                <Link href="/services/ips-ups-solar-inverter-installation" prefetch={false} className="hover:text-white transition">
                   IPS &amp; Solar Solutions
                 </Link>
               </li>
               <li>
-                <Link href="/services/emergency-electrical-troubleshooting" className="text-amber-400 hover:text-amber-300 transition font-medium flex items-center gap-1">
+                <Link href="/services/emergency-electrical-troubleshooting" prefetch={false} className="text-amber-400 hover:text-amber-300 transition font-medium flex items-center gap-1">
                   <Zap className="w-3 h-3 fill-amber-400" />
                   24/7 Emergency Service
                 </Link>
@@ -77,67 +77,67 @@ export default function Footer() {
             <h4 className="text-sm font-bold text-white uppercase tracking-wider">Platform &amp; Network</h4>
             <ul className="space-y-2 text-sm text-slate-400">
               <li>
-                <Link href="/shop" className="hover:text-white transition">
+                <Link href="/shop" prefetch={false} className="hover:text-white transition">
                   Product Marketplace
                 </Link>
               </li>
               <li>
-                <Link href="/software" className="text-brand-400 hover:text-brand-300 transition font-medium">
+                <Link href="/software" prefetch={false} className="text-brand-400 hover:text-brand-300 transition font-medium">
                   Software &amp; ERP Solutions
                 </Link>
               </li>
               <li>
-                <Link href="/training" className="text-amber-400 hover:text-amber-300 transition font-medium">
+                <Link href="/training" prefetch={false} className="text-amber-400 hover:text-amber-300 transition font-medium">
                   Skills Academy &amp; Courses
                 </Link>
               </li>
               <li>
-                <Link href="/verify-certificate" className="text-emerald-400 hover:text-emerald-300 transition text-xs">
+                <Link href="/verify-certificate" prefetch={false} className="text-emerald-400 hover:text-emerald-300 transition text-xs">
                   Verify Graduate Certificate
                 </Link>
               </li>
               <li>
-                <Link href="/moulvibazar-showroom" className="text-brand-400 hover:text-brand-300 transition font-medium">
+                <Link href="/moulvibazar-showroom" prefetch={false} className="text-brand-400 hover:text-brand-300 transition font-medium">
                   Moulvibazar Showroom
                 </Link>
               </li>
               <li>
-                <Link href="/blog" className="hover:text-white transition">
+                <Link href="/blog" prefetch={false} className="hover:text-white transition">
                   Buying Guides &amp; Blog
                 </Link>
               </li>
               <li>
-                <Link href="/emi" className="hover:text-white transition">
+                <Link href="/emi" prefetch={false} className="hover:text-white transition">
                   EMI Information
                 </Link>
               </li>
               <li>
-                <Link href="/delivery-policy" className="hover:text-white transition">
+                <Link href="/delivery-policy" prefetch={false} className="hover:text-white transition">
                   Delivery Policy
                 </Link>
               </li>
               <li>
-                <Link href="/locations" className="text-sky-400 hover:text-sky-300 transition text-xs font-semibold">
+                <Link href="/locations" prefetch={false} className="text-sky-400 hover:text-sky-300 transition text-xs font-semibold">
                   Bangladesh District Coverage &rarr;
                 </Link>
               </li>
               <li>
-                <Link href="/technicians" className="hover:text-white transition">
+                <Link href="/technicians" prefetch={false} className="hover:text-white transition">
                   Verified Technicians
                 </Link>
               </li>
               <li>
-                <Link href="/technician/login" className="text-amber-400 hover:text-amber-300 transition text-xs font-semibold">
+                <Link href="/technician/login" prefetch={false} className="text-amber-400 hover:text-amber-300 transition text-xs font-semibold">
                   Technician Portal &rarr;
                 </Link>
               </li>
               <li>
-                <Link href="/customer/login" className="text-brand-400 hover:text-brand-300 transition text-xs font-semibold">
+                <Link href="/customer/login" prefetch={false} className="text-brand-400 hover:text-brand-300 transition text-xs font-semibold">
                   Customer Sign In &rarr;
                 </Link>
               </li>
               <li>
-                <Link href="/warranty" className="hover:text-white transition">
+                <Link href="/warranty" prefetch={false} className="hover:text-white transition">
                   Check Digital Warranty
                 </Link>
               </li>
@@ -175,13 +175,13 @@ export default function Footer() {
         {/* Policies and Bottom Bar */}
         <div className="mt-12 pt-8 border-t border-slate-900 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/policies/terms" className="hover:text-slate-400">Terms &amp; Conditions</Link>
-            <Link href="/policies/privacy" className="hover:text-slate-400">Privacy Policy</Link>
-            <Link href="/policies/refund" className="hover:text-slate-400">Refund Policy</Link>
-            <Link href="/delivery-policy" className="hover:text-slate-400">Delivery Policy</Link>
-            <Link href="/policies/service" className="hover:text-slate-400">Service Policy</Link>
-            <Link href="/moulvibazar-showroom" className="hover:text-slate-400">Moulvibazar Showroom</Link>
-            <Link href="/locations" className="hover:text-slate-400">Districts Directory</Link>
+            <Link href="/policies/terms" prefetch={false} className="hover:text-slate-400">Terms &amp; Conditions</Link>
+            <Link href="/policies/privacy" prefetch={false} className="hover:text-slate-400">Privacy Policy</Link>
+            <Link href="/policies/refund" prefetch={false} className="hover:text-slate-400">Refund Policy</Link>
+            <Link href="/delivery-policy" prefetch={false} className="hover:text-slate-400">Delivery Policy</Link>
+            <Link href="/policies/service" prefetch={false} className="hover:text-slate-400">Service Policy</Link>
+            <Link href="/moulvibazar-showroom" prefetch={false} className="hover:text-slate-400">Moulvibazar Showroom</Link>
+            <Link href="/locations" prefetch={false} className="hover:text-slate-400">Districts Directory</Link>
             <LanguageSwitcher variant="footer" />
           </div>
           <div>

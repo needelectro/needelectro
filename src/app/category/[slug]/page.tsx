@@ -261,6 +261,7 @@ export default async function CategoryDetailPage({ params }: CategoryPageProps) 
               <Link
                 key={c.id}
                 href={`/category/${c.slug}`}
+                prefetch={false}
                 className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-brand-400 hover:text-brand-600 text-xs font-semibold text-slate-700 transition"
               >
                 {c.name} {c._count.products > 0 ? `(${c._count.products})` : ''}

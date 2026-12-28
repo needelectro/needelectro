@@ -142,6 +142,7 @@ export default async function CategoriesPage() {
               <Link
                 key={cat.slug}
                 href={`/category/${cat.slug}`}
+                prefetch={false}
                 className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#008CFF] hover:shadow-md p-5 flex flex-col justify-between transition group space-y-3"
               >
                 <div className="space-y-2.5">
@@ -197,6 +198,7 @@ export default async function CategoriesPage() {
               <Link
                 key={srv.slug}
                 href={srv.href}
+                prefetch={false}
                 className="card-premium p-4 sm:p-5 rounded-2xl flex flex-col justify-between hover:shadow-md transition-all duration-200 group"
               >
                 <div className="space-y-2.5">

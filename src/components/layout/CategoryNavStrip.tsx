@@ -19,6 +19,7 @@ export default function CategoryNavStrip() {
         <div className="flex items-center gap-2 py-2 overflow-x-auto no-scrollbar scroll-smooth">
           <Link
             href="/shop"
+            prefetch={false}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-all shrink-0 ${
               pathname === '/shop'
                 ? 'bg-[#008CFF] text-white border-[#008CFF] shadow-xs'
@@ -40,6 +41,7 @@ export default function CategoryNavStrip() {
               <Link
                 key={cat.slug}
                 href={href}
+                prefetch={false}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-all shrink-0 ${
                   isActive
                     ? 'bg-[#008CFF] text-white border-[#008CFF] shadow-xs'

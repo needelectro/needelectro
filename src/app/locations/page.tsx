@@ -147,6 +147,7 @@ export default function LocationsIndexPage() {
                     <Link
                       key={district.id}
                       href={`/locations/${district.slug}`}
+                      prefetch={false}
                       className="group relative p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-brand-500 hover:shadow-lg hover:shadow-brand-500/10 transition-all flex flex-col justify-between"
                     >
                       <div className="space-y-2">

@@ -262,6 +262,7 @@ export default async function HomePage() {
               <Link
                 key={cat.id}
                 href={`/category/${cat.slug}`}
+                prefetch={false}
                 className="bg-white rounded-2xl border border-slate-200 hover:border-[#008CFF] hover:shadow-md p-3.5 transition flex flex-col justify-between space-y-2.5 group"
               >
                 <div className="w-9 h-9 rounded-xl bg-[#008CFF]/10 text-[#008CFF] group-hover:bg-[#008CFF] group-hover:text-white flex items-center justify-center transition-colors">
@@ -322,6 +323,7 @@ export default async function HomePage() {
               <Link
                 key={brand.id}
                 href={`/shop?brand=${brand.slug}`}
+                prefetch={false}
                 className="px-4 py-2.5 rounded-2xl bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-400 text-xs sm:text-sm font-bold text-slate-800 hover:text-brand-700 transition"
               >
                 {brand.name}{' '}
@@ -380,7 +382,7 @@ export default async function HomePage() {
                     {s.category?.name || 'Technical Service'}
                   </span>
                   <h3 className="text-sm font-bold text-slate-900 leading-snug">
-                    <Link href={`/services/${s.slug}`} className="hover:text-brand-600">
+                    <Link href={`/services/${s.slug}`} prefetch={false} className="hover:text-brand-600">
                       {s.name}
                     </Link>
                   </h3>
@@ -392,6 +394,7 @@ export default async function HomePage() {
                   </span>
                   <Link
                     href={`/services/${s.slug}`}
+                    prefetch={false}
                     className="font-bold text-brand-600 hover:underline"
                   >
                     Book / Details &rarr;
@@ -427,6 +430,7 @@ export default async function HomePage() {
             <Link
               key={guide.slug}
               href={`/blog/${guide.slug}`}
+              prefetch={false}
               className="bg-white rounded-2xl border border-slate-200 hover:border-brand-400 p-5 space-y-2.5 transition hover:shadow-md"
             >
               <div className="flex items-center justify-between text-[11px] text-slate-400">

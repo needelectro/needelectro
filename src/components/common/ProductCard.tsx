@@ -112,7 +112,8 @@ export default function ProductCard({ product, onAddToCart, className = '' }: Pr
       <div>
         {/* Top White Square Image Container */}
         <Link 
-          href={`/product/${product.slug}`} 
+          href={`/product/${product.slug}`}
+          prefetch={false}
           className="block relative aspect-square w-full bg-white overflow-hidden p-4 rounded-t-3xl flex items-center justify-center"
         >
           <img
@@ -167,7 +168,7 @@ export default function ProductCard({ product, onAddToCart, className = '' }: Pr
           </div>
 
           {/* Row 2: Product Title */}
-          <Link href={`/product/${product.slug}`} className="block">
+          <Link href={`/product/${product.slug}`} prefetch={false} className="block">
             <h3 className="font-bold text-slate-900 text-sm sm:text-base leading-snug line-clamp-1 group-hover:text-brand-600 transition-colors">
               {product.name}
             </h3>
@@ -191,6 +192,7 @@ export default function ProductCard({ product, onAddToCart, className = '' }: Pr
       <div className="p-3.5 sm:p-4 pt-0 bg-[#f0f6fe] grid grid-cols-2 gap-2">
         <Link
           href={`/product/${product.slug}`}
+          prefetch={false}
           className="w-full py-2 px-3 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/80 font-bold text-xs sm:text-sm text-center shadow-xs transition-colors flex items-center justify-center"
         >
           Details
