@@ -90,7 +90,7 @@ export default function TechnicianHeader() {
           setUnreadNotifications(notifData.unreadCount);
         }
       } catch {
-        // Silent catch for background poll
+        // Silent catch on initial status load
       }
     }
 

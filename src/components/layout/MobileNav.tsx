@@ -24,8 +24,8 @@ export default function MobileNav() {
   const { user } = useAuth();
   const { t } = useLanguage();
 
-  // Hide on admin views and for admin users
-  const isAdmin = user && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
+  // Hide on admin views and for admin/staff users
+  const isAdmin = user && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || !['CUSTOMER', 'TECHNICIAN'].includes(user.role));
   if (pathname?.startsWith('/admin') || isAdmin) {
     return null;
   }

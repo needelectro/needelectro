@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
-  ShoppingBag, Search, Filter, RefreshCw, Printer,
-  Eye, CheckCircle2, Clock, AlertTriangle, Truck,
-  FileText, X, ArrowUpDown, ChevronDown
+  ShoppingBag, Search, RefreshCw, Printer, ChevronDown, ChevronUp,
+  Phone, CreditCard, CheckCircle2, ScanBarcode
 } from 'lucide-react';
 import { fastFetch, invalidateFastCache } from '@/lib/fastFetch';
+import { useAuth } from '@/lib/context/AuthContext';
+import { hasPermission } from '@/lib/permissions';
+import OfficialInvoiceModal, { OfficialInvoiceData } from '@/components/admin/OfficialInvoiceModal';
 
 const STATUS_OPTIONS = [
   'PLACED',
@@ -35,15 +36,27 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function AdminOrdersPage() {
+  const { user } = useAuth();
+  const canEditOrders = hasPermission(user, 'orders:write');
+  const canPos = hasPermission(user, 'pos:access');
+
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
-  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [invoiceData, setInvoiceData] = useState<OfficialInvoiceData | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const st = params.get('status');
+      if (st) {
+        setStatusFilter(st === 'PENDING' ? 'PLACED' : st);
+      }
+    }
     loadOrders();
   }, []);
 
@@ -62,6 +75,7 @@ export default function AdminOrdersPage() {
   };
 
   const handleStatusChange = async (orderId: string, newStatus: string) => {
+    if (!canEditOrders) return;
     setActionLoading(orderId);
     try {
       const res = await fetch(`/api/v1/orders/${orderId}/status`, {
@@ -71,16 +85,67 @@ export default function AdminOrdersPage() {
       });
       if (res.ok) {
         invalidateFastCache('/api/v1/orders');
+        setToast(`Order status updated to ${newStatus}`);
+        setTimeout(() => setToast(null), 2000);
         await loadOrders(true);
-        if (selectedOrder?.id === orderId) {
-          setSelectedOrder((prev: any) => ({ ...prev, status: newStatus }));
-        }
       }
     } catch (e) {
       console.error(e);
     } finally {
       setActionLoading(null);
     }
+  };
+
+  const handleMarkPaid = async (orderId: string) => {
+    if (!canEditOrders) return;
+    setActionLoading(orderId);
+    try {
+      const res = await fetch(`/api/v1/orders/${orderId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentStatus: 'PAID' }),
+      });
+      if (res.ok) {
+        invalidateFastCache('/api/v1/orders');
+        setToast('Payment marked as PAID');
+        setTimeout(() => setToast(null), 2000);
+        await loadOrders(true);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const openInvoiceForOrder = (o: any) => {
+    setInvoiceData({
+      invoiceNumber: o.orderNumber,
+      createdAt: o.createdAt,
+      status: o.status,
+      customer: {
+        name: o.customer?.user?.name || o.deliveryAddress?.recipientName || 'Customer',
+        phone: o.deliveryAddress?.phone || o.customer?.user?.phone || 'N/A',
+        email: o.customer?.user?.email || '',
+        address: o.deliveryAddress
+          ? `${o.deliveryAddress.addressLine}, ${o.deliveryAddress.area}, ${o.deliveryAddress.district}`
+          : undefined,
+      },
+      items: (o.items || []).map((it: any) => ({
+        name: it.product?.name || 'Product',
+        sku: it.product?.sku,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        totalPrice: it.totalPrice,
+      })),
+      subtotal: o.subtotal,
+      discount: o.discount,
+      additionalCharge: o.deliveryCharge,
+      grandTotal: o.totalAmount,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      transactionRef: o.paymentTrxId,
+    });
   };
 
   const filteredOrders = orders.filter((o) => {
@@ -99,25 +164,38 @@ export default function AdminOrdersPage() {
   const deliveredCount = orders.filter((o) => o.status === 'DELIVERED').length;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-      {/* 1. Header & Summary Cards */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
+    <div className="p-3 sm:p-5 lg:p-6 space-y-4 max-w-[1600px] mx-auto">
+      {toast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-emerald-700 text-white px-4 py-2 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-1 rounded-full">
-            Commerce Operations
-          </span>
-          <h1 className="text-2xl font-black text-slate-950 mt-1 flex items-center gap-2">
-            <ShoppingBag className="w-6 h-6 text-brand-500" />
-            Order Management &amp; Invoicing
+          <h1 className="text-lg sm:text-xl font-black text-slate-950 flex items-center gap-2">
+            <ShoppingBag className="w-5 h-5 text-brand-500" />
+            Orders &amp; Invoicing
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Track customer orders, verify online transactions, assign courier dispatch, and generate invoices.
+          <p className="text-xs text-slate-500 hidden sm:block">
+            Track orders, update statuses, collect payments, and generate official invoices.
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {canPos && (
+            <Link
+              href="/admin/pos"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs app-tap"
+            >
+              <ScanBarcode className="w-4 h-4" />
+              New POS Bill
+            </Link>
+          )}
           <button
             onClick={() => loadOrders(true)}
-            className="p-2.5 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+            className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
             title="Refresh Orders"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -125,61 +203,191 @@ export default function AdminOrdersPage() {
         </div>
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-          <span className="text-xs font-semibold text-slate-500">Total Orders</span>
-          <div className="text-2xl font-black text-slate-950 mt-1">{orders.length}</div>
+      {/* Compact 2-Column Mobile / 4-Column Desktop Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+          <span className="text-[11px] font-bold text-slate-500">Total Orders</span>
+          <div className="text-lg font-black text-slate-950 mt-0.5">{orders.length}</div>
         </div>
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-          <span className="text-xs font-semibold text-amber-600">Pending Dispatch</span>
-          <div className="text-2xl font-black text-amber-700 mt-1">{pendingCount}</div>
+        <div className="bg-white p-3 rounded-xl border border-amber-200/80 shadow-2xs">
+          <span className="text-[11px] font-bold text-amber-600">Pending</span>
+          <div className="text-lg font-black text-amber-700 mt-0.5">{pendingCount}</div>
         </div>
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-          <span className="text-xs font-semibold text-emerald-600">Delivered</span>
-          <div className="text-2xl font-black text-emerald-700 mt-1">{deliveredCount}</div>
+        <div className="bg-white p-3 rounded-xl border border-emerald-200/80 shadow-2xs">
+          <span className="text-[11px] font-bold text-emerald-600">Delivered</span>
+          <div className="text-lg font-black text-emerald-700 mt-0.5">{deliveredCount}</div>
         </div>
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-          <span className="text-xs font-semibold text-slate-500">Total BDT Volume</span>
-          <div className="text-2xl font-black text-slate-950 mt-1">৳{totalRevenue.toLocaleString()}</div>
-        </div>
-      </div>
-
-      {/* 2. Filters & Search */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-        <div className="flex flex-col md:flex-row items-center gap-3 justify-between">
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by Order #, Customer, Phone..."
-              className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-2xl text-slate-900 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-            />
-          </div>
-
-          {/* Status Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-none text-xs">
-            {['ALL', 'PLACED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition ${
-                  statusFilter === st
-                    ? 'bg-slate-950 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
+        <div className="bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+          <span className="text-[11px] font-bold text-slate-500">Total Volume</span>
+          <div className="text-lg font-black text-slate-950 mt-0.5 truncate">৳{totalRevenue.toLocaleString()}</div>
         </div>
       </div>
 
-      {/* 3. Orders Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+      {/* Search & Horizontal Status Tabs */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/80 shadow-2xs space-y-2">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search Order #, Customer, Phone..."
+            className="w-full h-10 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:border-brand-500"
+          />
+        </div>
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px]">
+          {['ALL', 'PLACED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((st) => (
+            <button
+              key={st}
+              onClick={() => setStatusFilter(st)}
+              className={`px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap transition app-tap ${
+                statusFilter === st
+                  ? 'bg-slate-950 text-white shadow-2xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* MOBILE ORDER CARDS (<768px) */}
+      <div className="md:hidden space-y-2.5">
+        {loading ? (
+          <div className="bg-white rounded-xl p-8 text-center text-xs text-slate-400">Loading orders...</div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="bg-white rounded-xl p-8 text-center text-xs text-slate-400">No orders matching filters.</div>
+        ) : (
+          filteredOrders.map((o) => {
+            const isExpanded = expandedOrderId === o.id;
+            const customerName = o.customer?.user?.name || o.deliveryAddress?.recipientName || 'Customer';
+            const customerPhone = o.deliveryAddress?.phone || o.customer?.user?.phone || '';
+
+            return (
+              <div key={o.id} className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setExpandedOrderId(isExpanded ? null : o.id)}
+                  className="w-full p-3 text-left space-y-1.5 app-tap"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-black text-brand-700">{o.orderNumber}</span>
+                    <span className="text-sm font-black text-slate-950">৳{o.totalAmount?.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-slate-800 truncate">{customerName}</span>
+                    <span className="text-[11px] text-slate-400 shrink-0">
+                      {new Date(o.createdAt).toLocaleDateString('en-GB')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
+                          STATUS_COLORS[o.status] || 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {o.status?.replace(/_/g, ' ')}
+                      </span>
+                      <span
+                        className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                          o.paymentStatus === 'PAID'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {o.paymentStatus} · {o.paymentMethod?.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    {isExpanded ? (
+                      <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                    )}
+                  </div>
+                </button>
+
+                {/* Expandable Details & Actions */}
+                {isExpanded && (
+                  <div className="px-3 pb-3 pt-2 border-t border-slate-100 bg-slate-50/70 space-y-2.5 text-xs">
+                    {/* Items List */}
+                    <div className="bg-white rounded-lg border border-slate-200/80 divide-y divide-slate-100">
+                      {(o.items || []).map((it: any) => (
+                        <div key={it.id} className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-semibold text-slate-800 truncate">
+                            {it.product?.name || 'Item'} × {it.quantity}
+                          </span>
+                          <span className="font-bold text-slate-900 shrink-0">
+                            ৳{it.totalPrice?.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Status Dropdown (Only if authorized) */}
+                    {canEditOrders && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-slate-500">Order Status:</span>
+                        <select
+                          value={o.status}
+                          disabled={actionLoading === o.id}
+                          onChange={(e) => handleStatusChange(o.id, e.target.value)}
+                          className="h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                        >
+                          {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {/* Action Row */}
+                    <div className="grid grid-cols-3 gap-1.5 pt-1">
+                      {customerPhone ? (
+                        <a
+                          href={`tel:${customerPhone}`}
+                          className="h-9 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[11px] flex items-center justify-center gap-1"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-brand-600" /> Call
+                        </a>
+                      ) : (
+                        <div />
+                      )}
+
+                      {canEditOrders && o.paymentStatus !== 'PAID' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkPaid(o.id)}
+                          disabled={actionLoading === o.id}
+                          className="h-9 rounded-lg bg-emerald-600 text-white font-bold text-[11px] flex items-center justify-center gap-1"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" /> Mark Paid
+                        </button>
+                      ) : (
+                        <div className="h-9 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-[11px] flex items-center justify-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Settled
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => openInvoiceForOrder(o)}
+                        className="h-9 rounded-lg bg-brand-600 text-white font-bold text-[11px] flex items-center justify-center gap-1"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> Invoice
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* DESKTOP ORDERS TABLE (>=768px — Preserved) */}
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-slate-400 text-xs">Loading orders...</div>
         ) : filteredOrders.length === 0 ? (
@@ -202,14 +410,12 @@ export default function AdminOrdersPage() {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {filteredOrders.map((o) => (
                   <tr key={o.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3 px-4 font-black text-slate-900">{o.orderNumber}</td>
+                    <td className="py-3 px-4 font-mono font-black text-slate-900">{o.orderNumber}</td>
                     <td className="py-3 px-4">
                       <div className="font-bold text-slate-900">{o.customer?.user?.name || o.deliveryAddress?.recipientName || 'Customer'}</div>
                       <div className="text-[11px] text-slate-400">{o.deliveryAddress?.phone || o.customer?.user?.phone || 'No phone'}</div>
                     </td>
-                    <td className="py-3 px-4 text-slate-600">
-                      {o.items?.length || 0} items
-                    </td>
+                    <td className="py-3 px-4 text-slate-600">{o.items?.length || 0} items</td>
                     <td className="py-3 px-4 font-extrabold text-slate-950">৳{o.totalAmount?.toLocaleString()}</td>
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-700">{o.paymentMethod}</div>
@@ -218,25 +424,40 @@ export default function AdminOrdersPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4">
-                      <select
-                        value={o.status}
-                        disabled={actionLoading === o.id}
-                        onChange={(e) => handleStatusChange(o.id, e.target.value)}
-                        className={`text-[11px] font-bold rounded-xl px-2.5 py-1 border transition cursor-pointer ${STATUS_COLORS[o.status] || 'bg-slate-100 text-slate-800'}`}
-                      >
-                        {STATUS_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>{opt}</option>
-                        ))}
-                      </select>
+                      {canEditOrders ? (
+                        <select
+                          value={o.status}
+                          disabled={actionLoading === o.id}
+                          onChange={(e) => handleStatusChange(o.id, e.target.value)}
+                          className={`text-[11px] font-bold rounded-xl px-2.5 py-1 border transition cursor-pointer ${STATUS_COLORS[o.status] || 'bg-slate-100 text-slate-800'}`}
+                        >
+                          {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className={`text-[11px] font-bold rounded-xl px-2.5 py-1 border ${STATUS_COLORS[o.status] || 'bg-slate-100 text-slate-800'}`}>
+                          {o.status}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-slate-400 text-[11px]">
                       {new Date(o.createdAt).toLocaleDateString('en-GB')}
                     </td>
-                    <td className="py-3 px-4 text-right space-x-1.5">
+                    <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                      {canEditOrders && o.paymentStatus !== 'PAID' && (
+                        <button
+                          onClick={() => handleMarkPaid(o.id)}
+                          disabled={actionLoading === o.id}
+                          className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px] hover:bg-emerald-100"
+                        >
+                          Mark Paid
+                        </button>
+                      )}
                       <button
-                        onClick={() => { setSelectedOrder(o); setShowInvoiceModal(true); }}
-                        className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition"
-                        title="Print Invoice"
+                        onClick={() => openInvoiceForOrder(o)}
+                        className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition inline-flex items-center"
+                        title="Official Invoice (Print / PDF / Share)"
                       >
                         <Printer className="w-3.5 h-3.5" />
                       </button>
@@ -249,149 +470,11 @@ export default function AdminOrdersPage() {
         )}
       </div>
 
-      {/* 4. OFFICIAL INVOICE MODAL */}
-      {showInvoiceModal && selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <span className="text-xs font-black uppercase text-slate-400 tracking-wider">Tax Invoice &bull; NEED ELECTRO</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs"
-                >
-                  <Printer className="w-3.5 h-3.5" /> Print
-                </button>
-                <button
-                  onClick={() => setShowInvoiceModal(false)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Printable Invoice Body */}
-            <div id="printable-invoice" className="space-y-6 text-slate-900">
-              {/* Header */}
-              <div className="flex justify-between items-start">
-                <div>
-                  <h2 className="text-xl font-black text-slate-950">NEED ELECTRO</h2>
-                  <p className="text-xs text-slate-500">A Sister Concern of AMDADS Group</p>
-                  <p className="text-xs text-slate-500">Moulvibazar, Bangladesh &bull; Serving Nationwide</p>
-                  <p className="text-xs text-slate-500">Hotline: 01733 983752 &bull; needelectro23@gmail.com</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-lg font-black text-brand-600">{selectedOrder.orderNumber}</span>
-                  <p className="text-xs text-slate-500">Date: {new Date(selectedOrder.createdAt).toLocaleDateString('en-GB')}</p>
-                  <span className={`inline-block text-[10px] font-black uppercase px-2 py-0.5 rounded-full mt-1 ${STATUS_COLORS[selectedOrder.status]}`}>
-                    {selectedOrder.status}
-                  </span>
-                </div>
-              </div>
-
-              {/* Bill To */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 grid grid-cols-2 gap-4 text-xs">
-                <div>
-                  <strong className="block text-slate-400 uppercase text-[10px] font-black mb-1">Customer Details</strong>
-                  <p className="font-bold text-slate-900">{selectedOrder.customer?.user?.name || selectedOrder.deliveryAddress?.recipientName}</p>
-                  <p className="text-slate-600">{selectedOrder.deliveryAddress?.phone || selectedOrder.customer?.user?.phone}</p>
-                  <p className="text-slate-600">{selectedOrder.customer?.user?.email}</p>
-                </div>
-                <div>
-                  <strong className="block text-slate-400 uppercase text-[10px] font-black mb-1">Delivery Address</strong>
-                  <p className="text-slate-700">{selectedOrder.deliveryAddress?.addressLine || 'Shop Pickup'}</p>
-                  <p className="text-slate-700">{selectedOrder.deliveryAddress?.area}, {selectedOrder.deliveryAddress?.district}</p>
-                  <p className="text-slate-500 mt-1">Payment Method: <strong>{selectedOrder.paymentMethod}</strong> ({selectedOrder.paymentStatus})</p>
-                </div>
-              </div>
-
-              {/* Items Table */}
-              <table className="w-full text-left text-xs border border-slate-200 rounded-2xl overflow-hidden">
-                <thead className="bg-slate-100 text-slate-600 font-bold">
-                  <tr>
-                    <th className="py-2.5 px-3">Item Description</th>
-                    <th className="py-2.5 px-3 text-center">Qty</th>
-                    <th className="py-2.5 px-3 text-right">Unit Price</th>
-                    <th className="py-2.5 px-3 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {selectedOrder.items?.map((item: any, i: number) => (
-                    <tr key={i}>
-                      <td className="py-2.5 px-3">
-                        <span className="font-bold text-slate-900">{item.product?.name || 'Product'}</span>
-                        {item.serialNumber && <div className="text-[10px] text-slate-400">S/N: {item.serialNumber}</div>}
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-semibold">{item.quantity}</td>
-                      <td className="py-2.5 px-3 text-right">৳{item.unitPrice?.toLocaleString()}</td>
-                      <td className="py-2.5 px-3 text-right font-bold">৳{item.totalPrice?.toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* Multi-Seller Fulfillment Breakdown */}
-              {selectedOrder.subOrders && selectedOrder.subOrders.length > 0 && (
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-                  <div className="text-[10px] font-black uppercase text-brand-700 tracking-wider">
-                    Merchant Sub-Orders & Commission Allocation
-                  </div>
-                  <div className="divide-y divide-slate-200/60">
-                    {selectedOrder.subOrders.map((so: any, sIdx: number) => (
-                      <div key={sIdx} className="py-2 flex items-center justify-between text-xs">
-                        <div>
-                          <span className="font-bold text-slate-900">{so.subOrderNumber}</span>
-                          <span className="text-slate-400"> &bull; </span>
-                          <span className="text-slate-700 font-medium">{so.seller?.businessName || 'Merchant'}</span>
-                          <span className={`ml-2 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${STATUS_COLORS[so.status] || 'bg-slate-100 text-slate-700'}`}>
-                            {so.status}
-                          </span>
-                        </div>
-                        <div className="text-right space-x-2">
-                          <span className="text-slate-500">Subtotal: ৳{so.subtotal?.toLocaleString()}</span>
-                          <span className="text-emerald-700 font-bold">Commission ({so.commissionRate}%): ৳{so.commissionAmount?.toLocaleString()}</span>
-                          <span className="text-slate-900 font-extrabold">Payable: ৳{so.sellerEarnings?.toLocaleString()}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Totals */}
-              <div className="flex justify-end text-xs">
-                <div className="w-64 space-y-1.5">
-                  <div className="flex justify-between text-slate-600">
-                    <span>Subtotal</span>
-                    <span>৳{selectedOrder.subtotal?.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>Delivery Charge</span>
-                    <span>৳{selectedOrder.deliveryCharge || 0}</span>
-                  </div>
-                  {selectedOrder.discount > 0 && (
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Discount</span>
-                      <span>-৳{selectedOrder.discount}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between font-black text-slate-950 pt-2 border-t border-slate-200 text-sm">
-                    <span>Total Amount</span>
-                    <span>৳{selectedOrder.totalAmount?.toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer Note */}
-              <div className="pt-4 border-t border-slate-100 text-center text-[10px] text-slate-400">
-                Thank you for choosing NEED ELECTRO. For warranty claim, please preserve this invoice and matching product serial number.
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Reusable Official Invoice Modal with Print / PDF / Share */}
+      <OfficialInvoiceModal
+        invoice={invoiceData}
+        onClose={() => setInvoiceData(null)}
+      />
     </div>
   );
 }

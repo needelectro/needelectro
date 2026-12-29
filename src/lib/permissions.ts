@@ -14,10 +14,18 @@ export type AdminRole =
 
 export type AdminPermission =
   | 'dashboard:view'
+  | 'pos:access'
+  | 'pos:discount'
   | 'products:read'
   | 'products:write'
   | 'inventory:read'
   | 'inventory:adjust'
+  | 'purchases:read'
+  | 'purchases:create'
+  | 'purchases:confirm'
+  | 'purchases:pay'
+  | 'purchases:cancel'
+  | 'suppliers:finance'
   | 'orders:read'
   | 'orders:write'
   | 'orders:refund'
@@ -68,8 +76,10 @@ export const STAFF_ROLES: AdminRole[] = [
 export const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
   SUPER_ADMIN: [
     'dashboard:view',
+    'pos:access', 'pos:discount',
     'products:read', 'products:write',
     'inventory:read', 'inventory:adjust',
+    'purchases:read', 'purchases:create', 'purchases:confirm', 'purchases:pay', 'purchases:cancel', 'suppliers:finance',
     'orders:read', 'orders:write', 'orders:refund',
     'customers:read', 'customers:write',
     'finance:read', 'finance:payout', 'finance:emi',
@@ -89,8 +99,10 @@ export const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
   ],
   ADMIN: [
     'dashboard:view',
+    'pos:access', 'pos:discount',
     'products:read', 'products:write',
     'inventory:read', 'inventory:adjust',
+    'purchases:read', 'purchases:create', 'purchases:confirm', 'purchases:pay', 'purchases:cancel', 'suppliers:finance',
     'orders:read', 'orders:write', 'orders:refund',
     'customers:read', 'customers:write',
     'finance:read', 'finance:emi',
@@ -109,8 +121,10 @@ export const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
   ],
   OPERATIONS_MANAGER: [
     'dashboard:view',
+    'pos:access',
     'orders:read', 'orders:write',
     'inventory:read',
+    'purchases:read', 'purchases:create', 'purchases:confirm',
     'jobs:read', 'jobs:manage',
     'technicians:read', 'technicians:assign',
     'customers:read',
@@ -121,13 +135,15 @@ export const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
     'dashboard:view',
     'products:read', 'products:write',
     'inventory:read', 'inventory:adjust',
+    'purchases:read', 'purchases:create', 'purchases:confirm',
     'reports:view',
   ],
   SALES_MANAGER: [
     'dashboard:view',
+    'pos:access', 'pos:discount',
     'orders:read', 'orders:write',
     'leads:read', 'leads:write',
-    'customers:read',
+    'customers:read', 'customers:write',
     'finance:emi',
     'reports:view',
   ],
@@ -135,6 +151,7 @@ export const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
     'dashboard:view',
     'orders:read',
     'finance:read', 'finance:payout', 'finance:emi',
+    'purchases:read', 'purchases:pay', 'suppliers:finance',
     'reports:view', 'reports:export',
   ],
   SERVICE_MANAGER: [

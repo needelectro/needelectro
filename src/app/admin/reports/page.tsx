@@ -90,80 +90,80 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="p-3 sm:p-5 lg:p-6 space-y-4 max-w-[1600px] mx-auto">
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-7 h-7 text-[#008CFF]" />
-            Business Reports & Analytics
+          <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-[#008CFF]" />
+            Reports &amp; Analytics
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Financial revenue metrics, transaction summaries, workforce productivity, and CSV data export.
+          <p className="text-xs text-slate-500 hidden sm:block">
+            Revenue metrics, category analytics, technician performance, and CSV exports.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             onClick={exportCsv}
             disabled={!data}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 transition shadow-sm disabled:opacity-50"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition shadow-2xs disabled:opacity-50"
           >
             <FileSpreadsheet className="w-4 h-4" />
-            Export CSV Report
+            Export CSV
           </button>
           <button
             onClick={fetchReports}
-            className="p-2 border border-slate-300 rounded-lg text-slate-700 bg-white hover:bg-slate-50 shadow-sm"
+            className="p-2 border border-slate-300 rounded-xl text-slate-700 bg-white hover:bg-slate-50 shadow-2xs"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      {/* Compact 2-Col Mobile / 4-Col Desktop KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase">Total Gross Sales</span>
-            <DollarSign className="w-4 h-4 text-emerald-600" />
+            <span className="text-[10px] sm:text-xs font-bold uppercase">Gross Sales</span>
+            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
+          <div className="text-base sm:text-xl font-black text-slate-900 mt-1 truncate">
             ৳{(data?.summary.totalRevenue || 0).toLocaleString()}
           </div>
-          <span className="text-xs text-emerald-600 font-medium">All settled revenue</span>
+          <span className="text-[10px] text-emerald-600 font-semibold">Settled revenue</span>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-blue-200 bg-blue-50/10 shadow-sm">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-blue-200 bg-blue-50/10 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase">Product E-Commerce</span>
-            <ShoppingBag className="w-4 h-4 text-[#008CFF]" />
+            <span className="text-[10px] sm:text-xs font-bold uppercase">Product Sales</span>
+            <ShoppingBag className="w-3.5 h-3.5 text-[#008CFF]" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
+          <div className="text-base sm:text-xl font-black text-slate-900 mt-1 truncate">
             ৳{(data?.summary.productRevenue || 0).toLocaleString()}
           </div>
-          <span className="text-xs text-slate-500">{data?.summary.totalOrders || 0} orders processed</span>
+          <span className="text-[10px] text-slate-500">{data?.summary.totalOrders || 0} orders</span>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-purple-200 bg-purple-50/10 shadow-sm">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-purple-200 bg-purple-50/10 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase">Electrical Services</span>
-            <Wrench className="w-4 h-4 text-purple-600" />
+            <span className="text-[10px] sm:text-xs font-bold uppercase">Services</span>
+            <Wrench className="w-3.5 h-3.5 text-purple-600" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
+          <div className="text-base sm:text-xl font-black text-slate-900 mt-1 truncate">
             ৳{(data?.summary.serviceRevenue || 0).toLocaleString()}
           </div>
-          <span className="text-xs text-slate-500">{data?.summary.totalBookings || 0} bookings handled</span>
+          <span className="text-[10px] text-slate-500">{data?.summary.totalBookings || 0} bookings</span>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase">Active Workforce</span>
-            <Users className="w-4 h-4 text-slate-600" />
+            <span className="text-[10px] sm:text-xs font-bold uppercase">Workforce</span>
+            <Users className="w-3.5 h-3.5 text-slate-600" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
+          <div className="text-base sm:text-xl font-black text-slate-900 mt-1">
             {data?.summary.totalTechnicians || 0}
           </div>
-          <span className="text-xs text-slate-500">Certified technicians</span>
+          <span className="text-[10px] text-slate-500">Certified techs</span>
         </div>
       </div>
 
@@ -250,7 +250,25 @@ export default function ReportsPage() {
               </p>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile Category Cards (<768px) */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {data.categoryAnalytics.map((cat) => (
+              <div key={cat.id} className="p-3 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 truncate">{cat.name}</p>
+                  <p className="text-[10px] text-slate-500">
+                    {cat.productCount} SKUs · {cat.totalStock} stock · {cat.unitsSold} sold
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-black text-emerald-700">৳{cat.revenue.toLocaleString("en-BD")}</p>
+                  <p className="text-[10px] text-slate-400">Val: ৳{cat.stockValuation.toLocaleString("en-BD")}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>

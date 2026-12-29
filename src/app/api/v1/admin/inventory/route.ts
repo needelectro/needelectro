@@ -1,25 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import prisma from '@/lib/db';
-import { verifyToken } from '@/lib/auth';
+import { requireAdminAuth, recordAuditLog } from '@/lib/apiAuth';
 import { assertNoActiveSystemReset } from '@/lib/systemReset/lock';
 
 export async function GET(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('need_electro_token')?.value;
-    const session = token ? verifyToken(token) : null;
-
-    if (!session || (session.role !== 'SUPER_ADMIN' && session.role !== 'ADMIN' && session.role !== 'INVENTORY_MANAGER')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-    }
+    const auth = requireAdminAuth(req, 'inventory:read');
+    if (!auth.authorized) return auth.response!;
 
     const { searchParams } = new URL(req.url);
     const filter = searchParams.get('filter'); // 'low', 'out', 'all'
     const search = searchParams.get('search') || '';
     const categorySlug = searchParams.get('category') || 'all';
 
-    let whereClause: any = {};
+    const whereClause: any = {};
     if (filter === 'low') {
       whereClause.stock = { gt: 0, lte: 5 };
     } else if (filter === 'out') {
@@ -34,19 +28,29 @@ export async function GET(req: NextRequest) {
       whereClause.OR = [
         { name: { contains: search, mode: 'insensitive' } },
         { sku: { contains: search, mode: 'insensitive' } },
+        { barcode: { contains: search, mode: 'insensitive' } },
       ];
     }
 
-    const [products, movements, totalSkus, lowStockCount, outOfStockCount, categories] = await Promise.all([
+    const [products, movements, totalSkus, lowStockCount, outOfStockCount, categories, warehouses] = await Promise.all([
       prisma.product.findMany({
         where: whereClause,
-        include: { category: true, brand: true },
+        include: {
+          category: true,
+          brand: true,
+          warehouseStocks: {
+            include: { warehouse: { select: { id: true, code: true, name: true } } },
+          },
+        },
         orderBy: { stock: 'asc' },
       }),
       prisma.stockMovement.findMany({
-        take: 30,
+        take: 40,
         orderBy: { createdAt: 'desc' },
-        include: { product: { select: { name: true, sku: true } } },
+        include: {
+          product: { select: { name: true, sku: true } },
+          warehouse: { select: { id: true, code: true, name: true } },
+        },
       }),
       prisma.product.count(),
       prisma.product.count({ where: { stock: { gt: 0, lte: 5 } } }),
@@ -56,6 +60,11 @@ export async function GET(req: NextRequest) {
         orderBy: { sortOrder: 'asc' },
         select: { id: true, name: true, slug: true, sortOrder: true },
       }),
+      prisma.warehouse.findMany({
+        where: { isActive: true },
+        orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+        select: { id: true, code: true, name: true, branchId: true, isDefault: true },
+      }).catch(() => []),
     ]);
 
     const totalValuation = products.reduce((sum: number, p: any) => sum + (p.price * Math.max(0, p.stock)), 0);
@@ -65,6 +74,7 @@ export async function GET(req: NextRequest) {
       products,
       movements,
       categories,
+      warehouses,
       stats: {
         totalSkus,
         lowStockCount,
@@ -83,16 +93,12 @@ export async function POST(req: NextRequest) {
     const resetBlock = await assertNoActiveSystemReset();
     if (resetBlock) return resetBlock;
 
-    const cookieStore = await cookies();
-    const token = cookieStore.get('need_electro_token')?.value;
-    const session = token ? verifyToken(token) : null;
-
-    if (!session || (session.role !== 'SUPER_ADMIN' && session.role !== 'ADMIN' && session.role !== 'INVENTORY_MANAGER')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-    }
+    const auth = requireAdminAuth(req, 'inventory:adjust');
+    if (!auth.authorized) return auth.response!;
+    const session = auth.session!;
 
     const body = await req.json();
-    const { productId, changeQty, reason, notes } = body;
+    const { productId, changeQty, reason, notes, branch, warehouse, targetBranch } = body;
 
     if (!productId || typeof changeQty !== 'number' || changeQty === 0) {
       return NextResponse.json({ error: 'Valid productId and change quantity required' }, { status: 400 });
@@ -110,6 +116,15 @@ export async function POST(req: NextRequest) {
         data: { stock: newStock },
       });
 
+      const metaNotes = [
+        warehouse ? `Warehouse: ${warehouse}` : null,
+        branch ? `Branch: ${branch}` : null,
+        targetBranch ? `Transfer To: ${targetBranch}` : null,
+        notes?.trim() || 'Manual stock adjustment',
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
       const movement = await tx.stockMovement.create({
         data: {
           productId,
@@ -119,11 +134,21 @@ export async function POST(req: NextRequest) {
           reason: reason || 'ADJUSTMENT',
           actorId: session.id,
           actorName: session.name,
-          notes: notes || 'Manual administrative stock adjustment',
+          notes: metaNotes,
         },
       });
 
       return { updatedProduct, movement };
+    });
+
+    await recordAuditLog({
+      userId: session.id,
+      userRole: session.role,
+      action: `STOCK_${reason || 'ADJUSTMENT'}`,
+      entity: 'Product',
+      entityId: productId,
+      previousData: { stock: result.movement.previousStock },
+      newData: { stock: result.movement.newStock, changeQty, reason, branch, targetBranch },
     });
 
     return NextResponse.json({ success: true, ...result });

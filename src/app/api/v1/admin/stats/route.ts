@@ -66,7 +66,12 @@ export async function GET(req: NextRequest) {
       pendingOrders,
       deliveredOrders,
       cancelledOrders,
+      totalProducts,
       lowStockProducts,
+      todayOrders,
+      todayOrderAgg,
+      todayBookingAgg,
+      paidPayoutAgg,
       warrantyClaims,
       disputes,
       openTickets,
@@ -91,10 +96,24 @@ export async function GET(req: NextRequest) {
       prisma.booking.count({ where: { ...bookingWhere, status: 'CANCELLED' } }),
       prisma.booking.count({ where: { ...bookingWhere, status: 'DISPUTED' } }),
       prisma.order.count({ where: orderWhere }),
-      prisma.order.count({ where: { ...orderWhere, status: { in: ['PENDING', 'PROCESSING', 'CONFIRMED'] } } }),
+      prisma.order.count({ where: { ...orderWhere, status: { in: ['PLACED', 'PAYMENT_CONFIRMED', 'PENDING', 'PROCESSING', 'CONFIRMED'] } } }),
       prisma.order.count({ where: { ...orderWhere, status: 'DELIVERED' } }),
       prisma.order.count({ where: { ...orderWhere, status: 'CANCELLED' } }),
-      prisma.product.count({ where: { stock: { lte: 3 } } }),
+      prisma.product.count({ where: { isActive: true } }),
+      prisma.product.count({ where: { isActive: true, stock: { lte: 5 } } }),
+      prisma.order.count({ where: { createdAt: { gte: todayStart } } }),
+      prisma.order.aggregate({
+        where: { createdAt: { gte: todayStart }, status: { not: 'CANCELLED' } },
+        _sum: { totalAmount: true },
+      }),
+      prisma.booking.aggregate({
+        where: { createdAt: { gte: todayStart }, status: { in: ['COMPLETED', 'CLOSED', 'WORK_COMPLETED', 'PAID'] } },
+        _sum: { totalAmount: true },
+      }),
+      prisma.payoutRequest.aggregate({
+        where: { status: 'PAID', ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}) },
+        _sum: { amount: true },
+      }).catch(() => ({ _sum: { amount: 0 } })),
       prisma.warrantyClaim.count({ where: { status: 'SUBMITTED' } }),
       prisma.dispute.count({ where: { status: 'OPEN' } }),
       prisma.supportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }).catch(() => 0),
@@ -132,9 +151,11 @@ export async function GET(req: NextRequest) {
     const serviceRevenue = Number(bookingAgg._sum.totalAmount || 0);
     const productRevenue = Number(orderAgg._sum.totalAmount || 0);
     const totalRevenue = serviceRevenue + productRevenue;
+    const todaySales = Number(todayOrderAgg._sum.totalAmount || 0) + Number(todayBookingAgg._sum.totalAmount || 0);
     const technicianCommissions = Math.round(serviceRevenue * 0.85);
     const platformCommissions = Math.round(serviceRevenue * 0.15);
     const pendingPayoutLiabilities = Number(payoutAgg?._sum?.amount || 0);
+    const totalExpenses = Number(paidPayoutAgg?._sum?.amount || 0);
 
     const payload = {
       success: true,
@@ -157,9 +178,12 @@ export async function GET(req: NextRequest) {
         cancelledBookings,
         disputedBookings,
         totalOrders,
+        todayOrders,
+        todaySales,
         pendingOrders,
         deliveredOrders,
         cancelledOrders,
+        totalProducts,
         lowStockProducts,
         warrantyClaims,
         disputes,
@@ -167,6 +191,7 @@ export async function GET(req: NextRequest) {
         serviceRevenue,
         productRevenue,
         totalRevenue,
+        totalExpenses,
         technicianCommissions,
         platformCommissions,
         pendingPayoutLiabilities,

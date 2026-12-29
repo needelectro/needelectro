@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
-import { requireAdminAuth, recordAuditLog } from '@/lib/apiAuth';
+import { authenticateRequest, requireAdminAuth, recordAuditLog } from '@/lib/apiAuth';
+import { hasPermission, isStaffOrAdmin } from '@/lib/permissions';
 
 // Cached categories and brands to avoid redundant DB roundtrips
 let cachedCategories: { data: any[]; timestamp: number } | null = null;
@@ -12,99 +13,209 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const categorySlug = searchParams.get('category');
     const brandSlug = searchParams.get('brand');
-    const search = searchParams.get('search');
+    const search = (searchParams.get('search') || '').trim();
     const featured = searchParams.get('featured') === 'true';
     const condition = searchParams.get('condition'); // NEW or REFURBISHED
     const includeAll = searchParams.get('includeAll') === 'true';
+    const statusParam = (searchParams.get('status') || 'ALL').toUpperCase(); // ALL | ACTIVE | ARCHIVED
+    const inStockOnly =
+      searchParams.get('inStockOnly') === 'true' ||
+      searchParams.get('stockFilter') === 'in_stock';
+    const warehouseId = (searchParams.get('warehouseId') || '').trim();
+    const minPriceParam = searchParams.get('minPrice');
+    const maxPriceParam = searchParams.get('maxPrice');
+    const sortParam = searchParams.get('sort') || 'default';
     const sellerId = searchParams.get('sellerId');
     const pageParam = parseInt(searchParams.get('page') || '1', 10);
     const limitParam = searchParams.get('limit');
-    
+
+    // Enforce RBAC when requesting admin catalog view (includeAll=true)
+    const session = authenticateRequest(req);
+    const isAuthorizedAdmin = Boolean(session && isStaffOrAdmin(session));
+    if (includeAll) {
+      if (!session) {
+        return NextResponse.json(
+          { success: false, error: 'Authentication required.' },
+          { status: 401 }
+        );
+      }
+      if (!isAuthorizedAdmin || !hasPermission(session, 'products:read')) {
+        return NextResponse.json(
+          { success: false, error: 'Forbidden. Missing products:read permission.' },
+          { status: 403 }
+        );
+      }
+    }
+
+    const canSeePurchaseCost = Boolean(
+      isAuthorizedAdmin &&
+        (hasPermission(session, 'purchases:read') ||
+          hasPermission(session, 'suppliers:finance') ||
+          hasPermission(session, 'products:write'))
+    );
+
     // Support limit=all or numerical limit
     const page = Math.max(1, isNaN(pageParam) ? 1 : pageParam);
     const take = limitParam === 'all' ? undefined : Math.min(100, Math.max(1, parseInt(limitParam || '50', 10)));
     const skip = take !== undefined ? (page - 1) * take : undefined;
 
-    const whereClause: any = {};
+    const baseWhere: any = {};
     if (!includeAll) {
-      whereClause.isActive = true;
-      whereClause.approvalStatus = 'APPROVED';
+      baseWhere.isActive = true;
+      baseWhere.approvalStatus = 'APPROVED';
+    } else if (statusParam === 'ACTIVE') {
+      baseWhere.isActive = true;
+    } else if (statusParam === 'ARCHIVED') {
+      baseWhere.isActive = false;
     }
+
     if (sellerId) {
-      whereClause.sellerId = sellerId;
+      baseWhere.sellerId = sellerId;
     }
 
     if (categorySlug && categorySlug !== 'all') {
-      whereClause.category = { slug: categorySlug };
+      baseWhere.category = { slug: categorySlug };
     }
 
     if (brandSlug && brandSlug !== 'all') {
-      whereClause.brand = { slug: brandSlug };
+      baseWhere.brand = { slug: brandSlug };
     }
 
     if (featured) {
-      whereClause.isFeatured = true;
+      baseWhere.isFeatured = true;
     }
 
     if (condition && condition !== 'all') {
-      whereClause.condition = condition;
+      baseWhere.condition = condition;
+    }
+
+    if (minPriceParam !== null && minPriceParam !== '' && !isNaN(Number(minPriceParam))) {
+      baseWhere.price = { ...(baseWhere.price || {}), gte: Number(minPriceParam) };
+    }
+    if (maxPriceParam !== null && maxPriceParam !== '' && !isNaN(Number(maxPriceParam))) {
+      baseWhere.price = { ...(baseWhere.price || {}), lte: Number(maxPriceParam) };
     }
 
     if (search) {
-      whereClause.OR = [
+      baseWhere.OR = [
         { name: { contains: search, mode: 'insensitive' } },
         { shortDescription: { contains: search, mode: 'insensitive' } },
         { sku: { contains: search, mode: 'insensitive' } },
+        { barcode: { contains: search, mode: 'insensitive' } },
       ];
+    }
+
+    // Authoritative server-side available_stock > 0 condition (never relies on frontend-only filtering)
+    const inStockCondition = warehouseId
+      ? {
+          warehouseStocks: {
+            some: {
+              warehouseId,
+              quantity: { gt: 0 },
+            },
+          },
+        }
+      : {
+          stock: { gt: 0 },
+        };
+
+    const whereClause: any = inStockOnly ? { ...baseWhere, ...inStockCondition } : baseWhere;
+
+    let orderBy: any = [{ isFeatured: 'desc' }, { createdAt: 'desc' }];
+    switch (sortParam) {
+      case 'price_asc':
+        orderBy = [{ price: 'asc' }];
+        break;
+      case 'price_desc':
+        orderBy = [{ price: 'desc' }];
+        break;
+      case 'stock_desc':
+        orderBy = [{ stock: 'desc' }, { name: 'asc' }];
+        break;
+      case 'stock_asc':
+        orderBy = [{ stock: 'asc' }, { name: 'asc' }];
+        break;
+      case 'name_asc':
+        orderBy = [{ name: 'asc' }];
+        break;
+      case 'newest':
+        orderBy = [{ createdAt: 'desc' }];
+        break;
+      default:
+        break;
     }
 
     const now = Date.now();
     const needCategories = !cachedCategories || now - cachedCategories.timestamp > CACHE_TTL_MS;
     const needBrands = !cachedBrands || now - cachedBrands.timestamp > CACHE_TTL_MS;
 
-    const [products, totalCount, freshCategories, freshBrands] = await Promise.all([
-      prisma.product.findMany({
-        where: whereClause,
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          sku: true,
-          shortDescription: true,
-          price: true,
-          discountPrice: true,
-          stock: true,
-          condition: true,
-          warrantyPeriodMonths: true,
-          images: true,
-          isFeatured: true,
-          isActive: true,
-          createdAt: true,
-          category: { select: { id: true, name: true, slug: true } },
-          brand: { select: { id: true, name: true, slug: true } },
-          sellerId: true,
-          approvalStatus: true,
-          seller: { select: { id: true, businessName: true, slug: true } },
-        },
-        orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
-        take,
-        skip,
-      }),
-      prisma.product.count({ where: whereClause }),
-      needCategories
-        ? prisma.productCategory.findMany({
-            where: { isActive: true },
-            orderBy: { sortOrder: 'asc' },
-            select: { id: true, name: true, slug: true, imageUrl: true },
-          })
-        : Promise.resolve(null),
-      needBrands
-        ? prisma.brand.findMany({
-            orderBy: { name: 'asc' },
-            select: { id: true, name: true, slug: true, logoUrl: true },
-          })
-        : Promise.resolve(null),
-    ]);
+    const [products, totalCount, allMatchingCount, inStockMatchingCount, freshCategories, freshBrands, warehouses] =
+      await Promise.all([
+        prisma.product.findMany({
+          where: whereClause,
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            sku: true,
+            barcode: true,
+            shortDescription: true,
+            price: true,
+            ...(canSeePurchaseCost ? { costPrice: true } : {}),
+            discountPrice: true,
+            stock: true,
+            condition: true,
+            warrantyPeriodMonths: true,
+            images: true,
+            isFeatured: true,
+            isActive: true,
+            createdAt: true,
+            category: { select: { id: true, name: true, slug: true } },
+            brand: { select: { id: true, name: true, slug: true } },
+            sellerId: true,
+            approvalStatus: true,
+            seller: { select: { id: true, businessName: true, slug: true } },
+            ...(warehouseId
+              ? {
+                  warehouseStocks: {
+                    where: { warehouseId },
+                    select: { warehouseId: true, quantity: true },
+                  },
+                }
+              : {}),
+          },
+          orderBy,
+          take,
+          skip,
+        }),
+        prisma.product.count({ where: whereClause }),
+        includeAll ? prisma.product.count({ where: baseWhere }) : Promise.resolve(null),
+        includeAll
+          ? prisma.product.count({ where: { ...baseWhere, ...inStockCondition } })
+          : Promise.resolve(null),
+        needCategories
+          ? prisma.productCategory.findMany({
+              where: { isActive: true },
+              orderBy: { sortOrder: 'asc' },
+              select: { id: true, name: true, slug: true, imageUrl: true },
+            })
+          : Promise.resolve(null),
+        needBrands
+          ? prisma.brand.findMany({
+              orderBy: { name: 'asc' },
+              select: { id: true, name: true, slug: true, logoUrl: true },
+            })
+          : Promise.resolve(null),
+        includeAll
+          ? prisma.warehouse
+              .findMany({
+                where: { isActive: true },
+                orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+                select: { id: true, code: true, name: true, branchId: true, isDefault: true },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
 
     if (freshCategories) {
       cachedCategories = { data: freshCategories, timestamp: now };
@@ -113,26 +224,45 @@ export async function GET(req: NextRequest) {
       cachedBrands = { data: freshBrands, timestamp: now };
     }
 
-    const formattedProducts = products.map((p: any) => ({
-      ...p,
-      images: p.images ? p.images.split(',') : [],
-    }));
+    const formattedProducts = products
+      .map((p: any) => {
+        const availableStock = warehouseId
+          ? Number(p.warehouseStocks?.[0]?.quantity ?? 0)
+          : Number(p.stock ?? 0);
+        return {
+          ...p,
+          availableStock,
+          images: p.images ? p.images.split(',') : [],
+        };
+      })
+      .filter((p: any) => (!inStockOnly ? true : p.availableStock > 0));
 
     const response = NextResponse.json({
       success: true,
       products: formattedProducts,
       categories: cachedCategories?.data || [],
       brands: cachedBrands?.data || [],
+      ...(includeAll ? { warehouses } : {}),
+      counts: includeAll
+        ? {
+            all: allMatchingCount ?? totalCount,
+            inStock: inStockMatchingCount ?? 0,
+          }
+        : undefined,
       pagination: {
         total: totalCount,
         page,
         limit: take || totalCount,
-        totalPages: take ? Math.ceil(totalCount / take) : 1,
+        totalPages: take ? Math.max(1, Math.ceil(totalCount / take)) : 1,
       },
     });
 
-    // Public caching at edge & browser
-    response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    // Admin ERP requests must always reflect live inventory immediately; public storefront can edge-cache
+    if (includeAll || inStockOnly) {
+      response.headers.set('Cache-Control', 'no-store, max-age=0');
+    } else {
+      response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    }
     return response;
   } catch (error) {
     console.error('Fetch products error:', error);

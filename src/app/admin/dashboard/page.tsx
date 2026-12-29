@@ -9,10 +9,11 @@ import {
   LayoutDashboard, Users, Wrench, Package, ShoppingBag, Shield,
   LifeBuoy, Settings, LogOut, BarChart2, TrendingUp, AlertTriangle,
   CheckCircle2, Clock, DollarSign, Star, RefreshCw, Eye,
-  GraduationCap, Building2, Store, MessageSquare, Send, X, Lock, Phone, Mail
+  GraduationCap, Building2, Store, MessageSquare, Send, X, Lock, Phone, Mail,
+  ScanBarcode, Plus, Boxes, CreditCard, BarChart3, ArrowDownRight, ChevronRight
 } from 'lucide-react';
 import { fastFetch, invalidateFastCache } from '@/lib/fastFetch';
-import { isStaffOrAdmin } from '@/lib/permissions';
+import { isStaffOrAdmin, hasPermission, AdminPermission } from '@/lib/permissions';
 
 type AdminTab = 'overview' | 'bookings' | 'orders' | 'technicians' | 'customers' | 'support';
 
@@ -336,28 +337,153 @@ export default function AdminDashboard() {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
+    permission?: AdminPermission;
   }
 
-  const NAV: NavItem[] = [
-    { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { key: 'bookings', label: 'Bookings', icon: Wrench, badge: pendingBookings.length },
-    { key: 'orders', label: 'Orders', icon: Package, badge: pendingOrders.length },
-    { key: 'technicians', label: 'Technicians', icon: Users, badge: pendingTechs.length },
-    { key: 'customers', label: 'Customers', icon: Users },
-    { key: 'support', label: 'Support', icon: LifeBuoy, badge: openTickets.length },
+  const NAV: NavItem[] = ([
+    { key: 'overview' as AdminTab, label: 'Overview', icon: LayoutDashboard, permission: 'dashboard:view' as AdminPermission },
+    { key: 'bookings' as AdminTab, label: 'Bookings', icon: Wrench, badge: pendingBookings.length, permission: 'jobs:read' as AdminPermission },
+    { key: 'orders' as AdminTab, label: 'Orders', icon: Package, badge: pendingOrders.length, permission: 'orders:read' as AdminPermission },
+    { key: 'technicians' as AdminTab, label: 'Technicians', icon: Users, badge: pendingTechs.length, permission: 'technicians:read' as AdminPermission },
+    { key: 'customers' as AdminTab, label: 'Customers', icon: Users, permission: 'customers:read' as AdminPermission },
+    { key: 'support' as AdminTab, label: 'Support', icon: LifeBuoy, badge: openTickets.length, permission: 'support:read' as AdminPermission },
+  ] as NavItem[]).filter((item) => !item.permission || hasPermission(user, item.permission));
+
+  const allQuickShortcuts: Array<{
+    label: string;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+    color: string;
+    permission: AdminPermission;
+  }> = [
+    { label: 'New Sale', href: '/admin/pos', icon: ScanBarcode, color: 'bg-emerald-600 text-white', permission: 'pos:access' },
+    { label: 'Add Product', href: '/admin/products?action=new', icon: Plus, color: 'bg-brand-600 text-white', permission: 'products:write' },
+    { label: 'Create Order', href: '/admin/pos', icon: ShoppingBag, color: 'bg-indigo-600 text-white', permission: 'orders:write' },
+    { label: 'Add Customer', href: '/admin/customers?action=new', icon: Users, color: 'bg-sky-600 text-white', permission: 'customers:write' },
+    { label: 'Stock Entry', href: '/admin/inventory?action=adjust', icon: Boxes, color: 'bg-amber-600 text-white', permission: 'inventory:adjust' },
+    { label: 'Record Payment', href: '/admin/payments?action=new', icon: CreditCard, color: 'bg-purple-600 text-white', permission: 'finance:read' },
+    { label: 'View Reports', href: '/admin/reports', icon: BarChart3, color: 'bg-slate-800 text-white', permission: 'reports:view' },
   ];
+  const quickShortcuts = allQuickShortcuts.filter((a) => hasPermission(user, a.permission));
+
+  const allKpiCards: Array<{
+    label: string;
+    value: string | number;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+    color: string;
+    permission?: AdminPermission;
+    alert?: boolean;
+  }> = [
+    {
+      label: "Today's Sales",
+      value: `৳${(stats?.todaySales ?? 0).toLocaleString()}`,
+      href: '/admin/orders',
+      icon: TrendingUp,
+      color: 'text-emerald-600 bg-emerald-50',
+      permission: 'orders:read',
+    },
+    {
+      label: "Today's Orders",
+      value: stats?.todayOrders ?? 0,
+      href: '/admin/orders',
+      icon: ShoppingBag,
+      color: 'text-brand-600 bg-brand-50',
+      permission: 'orders:read',
+    },
+    {
+      label: 'Total Products',
+      value: stats?.totalProducts ?? 0,
+      href: '/admin/products',
+      icon: Package,
+      color: 'text-indigo-600 bg-indigo-50',
+      permission: 'products:read',
+    },
+    {
+      label: 'Total Customers',
+      value: stats?.totalCustomers ?? customers.length,
+      href: '/admin/customers',
+      icon: Users,
+      color: 'text-sky-600 bg-sky-50',
+      permission: 'customers:read',
+    },
+    {
+      label: 'Low Stock',
+      value: stats?.lowStockProducts ?? 0,
+      href: '/admin/inventory?filter=low',
+      icon: AlertTriangle,
+      color: (stats?.lowStockProducts ?? 0) > 0 ? 'text-red-600 bg-red-50' : 'text-amber-600 bg-amber-50',
+      permission: 'inventory:read',
+      alert: (stats?.lowStockProducts ?? 0) > 0,
+    },
+    {
+      label: 'Pending Orders',
+      value: stats?.pendingOrders ?? pendingOrders.length,
+      href: '/admin/orders?status=PLACED',
+      icon: Clock,
+      color: 'text-purple-600 bg-purple-50',
+      permission: 'orders:read',
+    },
+    {
+      label: 'Revenue',
+      value: `৳${(stats?.totalRevenue ?? 0).toLocaleString()}`,
+      href: '/admin/payments',
+      icon: DollarSign,
+      color: 'text-emerald-700 bg-emerald-50',
+      permission: 'finance:read',
+    },
+    {
+      label: 'Expenses',
+      value: `৳${(stats?.totalExpenses ?? 0).toLocaleString()}`,
+      href: '/admin/payments',
+      icon: ArrowDownRight,
+      color: 'text-rose-600 bg-rose-50',
+      permission: 'finance:read',
+    },
+  ];
+  const kpiCards = allKpiCards.filter((c) => !c.permission || hasPermission(user, c.permission));
 
   return (
-    <div className="space-y-6">
-      {/* Top Tab Bar */}
-      <div className="flex border-b border-slate-200 bg-white rounded-xl p-1.5 shadow-sm overflow-x-auto gap-1">
+    <div className="p-3 sm:p-5 lg:p-6 space-y-4 max-w-[1600px] mx-auto">
+      {/* Compact Quick Actions Strip (Authorized Actions Only) */}
+      {quickShortcuts.length > 0 && (
+        <section aria-label="Quick Actions" className="bg-white rounded-2xl border border-slate-200/80 p-2.5 sm:p-3 shadow-2xs">
+          <div className="flex items-center justify-between mb-2 px-0.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Quick Actions
+            </span>
+            <span className="text-[10px] font-bold text-brand-600 uppercase">
+              {user.role.replace(/_/g, ' ')}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 sm:gap-2">
+            {quickShortcuts.map(({ label, href, icon: Icon, color }) => (
+              <Link
+                key={label}
+                href={href}
+                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-[0.97] border border-slate-200/70 transition text-center app-tap"
+              >
+                <span className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-2xs ${color}`}>
+                  <Icon className="w-4 h-4" />
+                </span>
+                <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 leading-tight line-clamp-1">
+                  {label}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Compact Top Tab Bar */}
+      <div className="flex border border-slate-200/80 bg-white rounded-xl p-1 shadow-2xs overflow-x-auto no-scrollbar gap-1">
         {NAV.map(({ key, label, icon: Icon, badge }) => (
           <button
             key={key}
             onClick={() => setActiveTab(key as AdminTab)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap app-tap ${
               activeTab === key
-                ? 'bg-[#008CFF] text-white shadow-sm'
+                ? 'bg-[#008CFF] text-white shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
@@ -365,7 +491,7 @@ export default function AdminDashboard() {
             <span>{label}</span>
             {badge != null && badge > 0 && (
               <span
-                className={`text-[10px] font-black rounded-full px-1.5 py-0.5 ${
+                className={`text-[10px] font-black rounded-full px-1.5 py-0.2 ${
                   activeTab === key ? 'bg-white text-[#008CFF]' : 'bg-red-500 text-white'
                 }`}
               >
@@ -377,21 +503,25 @@ export default function AdminDashboard() {
       </div>
 
       {/* Main Content */}
-      <main className="space-y-6 min-w-0">
+      <main className="space-y-4 min-w-0">
         {activeTab === 'overview' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <div>
-                <h1 className="text-xl font-black text-slate-950">Executive Operations Dashboard</h1>
-                <p className="text-xs text-slate-500">Live consolidated metrics across services, workforce, marketplace & finance</p>
+                <h1 className="text-lg sm:text-xl font-black text-slate-950 leading-tight">
+                  Executive Operations Dashboard
+                </h1>
+                <p className="text-[11px] sm:text-xs text-slate-500 hidden sm:block">
+                  Live consolidated metrics across POS, orders, inventory, workforce &amp; finance
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+              <div className="flex items-center justify-between sm:justify-end gap-1.5">
+                <div className="flex items-center bg-slate-200/70 p-0.5 rounded-xl text-[11px] font-semibold">
                   {[
-                    { id: 'all', label: 'All Time' },
+                    { id: 'all', label: 'All' },
                     { id: 'today', label: 'Today' },
-                    { id: '7d', label: '7 Days' },
-                    { id: 'this_month', label: 'This Month' },
+                    { id: '7d', label: '7D' },
+                    { id: 'this_month', label: 'Month' },
                   ].map((r) => (
                     <button
                       key={r.id}
@@ -400,9 +530,9 @@ export default function AdminDashboard() {
                         invalidateFastCache();
                         loadData(true, r.id);
                       }}
-                      className={`px-3 py-1 rounded-lg transition ${
+                      className={`px-2.5 py-1 rounded-lg transition app-tap ${
                         selectedRange === r.id
-                          ? 'bg-white text-slate-900 shadow-xs font-bold'
+                          ? 'bg-white text-slate-900 shadow-2xs font-bold'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -416,273 +546,300 @@ export default function AdminDashboard() {
                     loadData(true);
                   }}
                   disabled={isRefreshing}
-                  className="btn-secondary text-xs py-1.5 px-3 gap-1.5"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs app-tap"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-brand-600' : ''}`} />
-                  {isRefreshing ? 'Syncing...' : 'Refresh'}
+                  <span className="hidden sm:inline">{isRefreshing ? 'Syncing' : 'Refresh'}</span>
                 </button>
               </div>
             </div>
 
             {loading && !stats ? (
-              <div className="space-y-4 animate-pulse">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm h-28 flex flex-col justify-between"
-                    >
-                      <div className="w-8 h-8 rounded-xl bg-slate-100" />
-                      <div className="h-6 w-20 bg-slate-100 rounded" />
-                      <div className="h-3 w-28 bg-slate-100 rounded" />
-                    </div>
-                  ))}
-                </div>
-                <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-8 text-center text-xs text-slate-400">
-                  Syncing live console records...
-                </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 animate-pulse">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                  <div
+                    key={i}
+                    className="bg-white rounded-xl p-3 border border-slate-100 shadow-2xs h-20 flex flex-col justify-between"
+                  >
+                    <div className="h-3 w-16 bg-slate-100 rounded" />
+                    <div className="h-5 w-20 bg-slate-100 rounded" />
+                  </div>
+                ))}
               </div>
             ) : (
               <>
-                {/* Alert Counts */}
+                {/* Compact Alert Strip */}
                 {pendingBookings.length + pendingOrders.length + pendingTechs.length + openTickets.length > 0 && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-wrap gap-3 items-center text-xs">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span className="font-bold text-amber-800">Requires Attention:</span>
-                    {pendingBookings.length > 0 && (
-                      <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">
-                        {pendingBookings.length} pending bookings
-                      </span>
+                  <div className="bg-amber-50 border border-amber-200/90 rounded-xl px-3 py-2 flex flex-wrap gap-1.5 items-center text-[11px]">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span className="font-bold text-amber-900">Action Needed:</span>
+                    {pendingOrders.length > 0 && hasPermission(user, 'orders:read') && (
+                      <Link href="/admin/orders?status=PLACED" className="bg-orange-100 text-orange-800 font-bold px-2 py-0.5 rounded-full">
+                        {pendingOrders.length} orders
+                      </Link>
                     )}
-                    {pendingOrders.length > 0 && (
-                      <span className="bg-orange-100 text-orange-800 font-bold px-2 py-0.5 rounded-full">
-                        {pendingOrders.length} new orders
-                      </span>
+                    {pendingBookings.length > 0 && hasPermission(user, 'jobs:read') && (
+                      <Link href="/admin/jobs?status=REQUESTED" className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">
+                        {pendingBookings.length} bookings
+                      </Link>
                     )}
-                    {pendingTechs.length > 0 && (
-                      <span className="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full">
-                        {pendingTechs.length} technician reviews
-                      </span>
+                    {pendingTechs.length > 0 && hasPermission(user, 'technicians:read') && (
+                      <Link href="/admin/technicians?status=PENDING" className="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full">
+                        {pendingTechs.length} tech reviews
+                      </Link>
                     )}
-                    {openTickets.length > 0 && (
-                      <span className="bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded-full">
-                        {openTickets.length} open tickets
-                      </span>
+                    {openTickets.length > 0 && hasPermission(user, 'support:read') && (
+                      <button onClick={() => setActiveTab('support')} className="bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded-full">
+                        {openTickets.length} tickets
+                      </button>
                     )}
                   </div>
                 )}
 
-                {/* Primary Stats Grid */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  {[
-                    {
-                      label: 'Total Bookings',
-                      value: stats?.totalBookings ?? bookings.length,
-                      icon: Wrench,
-                      color: 'text-brand-600 bg-brand-50',
-                    },
-                    {
-                      label: 'Total Orders',
-                      value: stats?.totalOrders ?? orders.length,
-                      icon: Package,
-                      color: 'text-purple-600 bg-purple-50',
-                    },
-                    {
-                      label: 'Active Technicians',
-                      value:
-                        stats?.activeTechnicians ??
-                        stats?.verifiedTechnicians ??
-                        technicians.filter((t) => t.verificationStatus === 'VERIFIED').length,
-                      icon: Users,
-                      color: 'text-emerald-600 bg-emerald-50',
-                    },
-                    {
-                      label: 'Total Revenue',
-                      value: `৳${(stats?.totalRevenue ?? 0).toLocaleString()}`,
-                      icon: DollarSign,
-                      color: 'text-amber-600 bg-amber-50',
-                    },
-                  ].map(({ label, value, icon: Icon, color }) => (
-                    <div key={label} className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
-                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${color}`}>
-                        <Icon className="w-4 h-4" />
+                {/* Compact 2-Column Mobile / 4-Column Desktop KPI Cards (Clickable -> Opens Module) */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                  {kpiCards.map(({ label, value, href, icon: Icon, color, alert }) => (
+                    <Link
+                      key={label}
+                      href={href}
+                      className={`group bg-white rounded-xl p-3 sm:p-3.5 border transition hover:border-brand-300 active:scale-[0.98] shadow-2xs flex flex-col justify-between gap-1.5 app-tap ${
+                        alert ? 'border-red-200 bg-red-50/20' : 'border-slate-200/80'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-slate-500 truncate">{label}</span>
+                        <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${color}`}>
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
                       </div>
-                      <p className="text-xl font-black text-slate-900">{value}</p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">{label}</p>
-                    </div>
+                      <div className="flex items-end justify-between gap-1">
+                        <p className="text-base sm:text-lg font-black text-slate-950 leading-none truncate">
+                          {value}
+                        </p>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-brand-600 shrink-0" />
+                      </div>
+                    </Link>
                   ))}
                 </div>
 
-                {/* Operational Command Center Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Operational Command Center Grid (Permission-Filtered) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                   {/* Service Dispatch Card */}
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                        <Wrench className="w-4 h-4 text-brand-600" /> Service Dispatch
-                      </span>
-                      <Link href="/admin/jobs" className="text-[11px] font-bold text-brand-600 hover:underline">
-                        Inbox &rarr;
-                      </Link>
+                  {hasPermission(user, 'jobs:read') && (
+                    <div className="bg-white rounded-xl p-3.5 border border-slate-200/80 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                        <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                          <Wrench className="w-3.5 h-3.5 text-brand-600" /> Service Dispatch
+                        </span>
+                        <Link href="/admin/jobs" className="text-[11px] font-bold text-brand-600 hover:underline">
+                          Inbox &rarr;
+                        </Link>
+                      </div>
+                      <div className="space-y-1 text-xs">
+                        <Link href="/admin/jobs?status=REQUESTED" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Awaiting Assignment</span>
+                          <span className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 text-[11px]">
+                            {stats?.requestedBookings ?? 0}
+                          </span>
+                        </Link>
+                        <Link href="/admin/jobs?status=IN_PROGRESS" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Active in Field</span>
+                          <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 text-[11px]">
+                            {stats?.activeJobs ?? 0}
+                          </span>
+                        </Link>
+                        <Link href="/admin/jobs?status=COMPLETED" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Completed Services</span>
+                          <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[11px]">
+                            {stats?.completedJobs ?? 0}
+                          </span>
+                        </Link>
+                      </div>
                     </div>
-                    <div className="space-y-1.5 text-xs">
-                      <Link href="/admin/jobs?status=REQUESTED" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Awaiting Assignment:</span>
-                        <span className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          {stats?.requestedBookings ?? 0}
-                        </span>
-                      </Link>
-                      <Link href="/admin/jobs?status=IN_PROGRESS" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Active in Field:</span>
-                        <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                          {stats?.activeJobs ?? 0}
-                        </span>
-                      </Link>
-                      <Link href="/admin/jobs?status=COMPLETED" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Completed Services:</span>
-                        <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          {stats?.completedJobs ?? 0}
-                        </span>
-                      </Link>
-                    </div>
-                  </div>
+                  )}
 
                   {/* Workforce Readiness Card */}
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                        <Users className="w-4 h-4 text-emerald-600" /> Technician Force
-                      </span>
-                      <Link href="/admin/technicians" className="text-[11px] font-bold text-brand-600 hover:underline">
-                        Manage &rarr;
-                      </Link>
-                    </div>
-                    <div className="space-y-1.5 text-xs">
-                      <Link href="/admin/technicians?status=VERIFIED" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Verified Electricians:</span>
-                        <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          {stats?.verifiedTechnicians ?? 0}
+                  {hasPermission(user, 'technicians:read') && (
+                    <div className="bg-white rounded-xl p-3.5 border border-slate-200/80 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                        <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-emerald-600" /> Technician Force
                         </span>
-                      </Link>
-                      <Link href="/admin/technicians?status=PENDING" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Pending Review:</span>
-                        <span className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          {stats?.pendingTechnicians ?? 0}
-                        </span>
-                      </Link>
-                      <div className="flex items-center justify-between p-1.5 rounded-lg">
-                        <span className="text-slate-600">Available on Call:</span>
-                        <span className="font-mono font-bold text-slate-900">
-                          {stats?.availableTechnicians ?? 0}
-                        </span>
+                        <Link href="/admin/technicians" className="text-[11px] font-bold text-brand-600 hover:underline">
+                          Manage &rarr;
+                        </Link>
+                      </div>
+                      <div className="space-y-1 text-xs">
+                        <Link href="/admin/technicians?status=VERIFIED" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Verified Electricians</span>
+                          <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[11px]">
+                            {stats?.verifiedTechnicians ?? 0}
+                          </span>
+                        </Link>
+                        <Link href="/admin/technicians?status=PENDING" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Pending Review</span>
+                          <span className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 text-[11px]">
+                            {stats?.pendingTechnicians ?? 0}
+                          </span>
+                        </Link>
+                        <div className="flex items-center justify-between py-1 px-1.5 rounded-lg">
+                          <span className="text-slate-600">Available on Call</span>
+                          <span className="font-mono font-bold text-slate-900">
+                            {stats?.availableTechnicians ?? 0}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Marketplace Orders & Inventory */}
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                        <Package className="w-4 h-4 text-purple-600" /> Orders &amp; Inventory
-                      </span>
-                      <Link href="/admin/orders" className="text-[11px] font-bold text-brand-600 hover:underline">
-                        Orders &rarr;
-                      </Link>
+                  {(hasPermission(user, 'orders:read') || hasPermission(user, 'inventory:read')) && (
+                    <div className="bg-white rounded-xl p-3.5 border border-slate-200/80 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                        <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                          <Package className="w-3.5 h-3.5 text-purple-600" /> Orders &amp; Inventory
+                        </span>
+                        <Link href="/admin/orders" className="text-[11px] font-bold text-brand-600 hover:underline">
+                          Orders &rarr;
+                        </Link>
+                      </div>
+                      <div className="space-y-1 text-xs">
+                        <Link href="/admin/orders?status=PENDING" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Pending Fulfillment</span>
+                          <span className="font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200 text-[11px]">
+                            {stats?.pendingOrders ?? 0}
+                          </span>
+                        </Link>
+                        <Link href="/admin/inventory" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Low Stock Alerts</span>
+                          <span className={`font-mono font-bold px-2 py-0.5 rounded-full border text-[11px] ${
+                            (stats?.lowStockProducts ?? 0) > 0 ? 'text-red-700 bg-red-50 border-red-200' : 'text-slate-700 bg-slate-50 border-slate-200'
+                          }`}>
+                            {stats?.lowStockProducts ?? 0}
+                          </span>
+                        </Link>
+                        <Link href="/admin/orders?status=DELIVERED" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Delivered Orders</span>
+                          <span className="font-mono font-bold text-emerald-700">
+                            {stats?.deliveredOrders ?? 0}
+                          </span>
+                        </Link>
+                      </div>
                     </div>
-                    <div className="space-y-1.5 text-xs">
-                      <Link href="/admin/orders?status=PENDING" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Pending Fulfillment:</span>
-                        <span className="font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
-                          {stats?.pendingOrders ?? 0}
-                        </span>
-                      </Link>
-                      <Link href="/admin/inventory" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Low Stock Alerts:</span>
-                        <span className={`font-mono font-bold px-2 py-0.5 rounded-full border ${
-                          (stats?.lowStockProducts ?? 0) > 0 ? 'text-red-700 bg-red-50 border-red-200' : 'text-slate-700 bg-slate-50 border-slate-200'
-                        }`}>
-                          {stats?.lowStockProducts ?? 0}
-                        </span>
-                      </Link>
-                      <Link href="/admin/orders?status=DELIVERED" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Delivered Orders:</span>
-                        <span className="font-mono font-bold text-emerald-700">
-                          {stats?.deliveredOrders ?? 0}
-                        </span>
-                      </Link>
-                    </div>
-                  </div>
+                  )}
 
                   {/* Finance & Payout Ledger */}
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                        <DollarSign className="w-4 h-4 text-amber-600" /> Revenue &amp; Ledger
-                      </span>
-                      <Link href="/admin/payments" className="text-[11px] font-bold text-brand-600 hover:underline">
-                        Ledger &rarr;
-                      </Link>
-                    </div>
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between p-1.5 rounded-lg">
-                        <span className="text-slate-600">Technician Share (85%):</span>
-                        <span className="font-mono font-bold text-emerald-700">
-                          ৳{(stats?.technicianCommissions ?? 0).toLocaleString()}
+                  {hasPermission(user, 'finance:read') && (
+                    <div className="bg-white rounded-xl p-3.5 border border-slate-200/80 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                        <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                          <DollarSign className="w-3.5 h-3.5 text-amber-600" /> Revenue &amp; Ledger
                         </span>
+                        <Link href="/admin/payments" className="text-[11px] font-bold text-brand-600 hover:underline">
+                          Ledger &rarr;
+                        </Link>
                       </div>
-                      <div className="flex items-center justify-between p-1.5 rounded-lg">
-                        <span className="text-slate-600">Platform Comm. (15%):</span>
-                        <span className="font-mono font-bold text-brand-600">
-                          ৳{(stats?.platformCommissions ?? 0).toLocaleString()}
-                        </span>
+                      <div className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between py-1 px-1.5 rounded-lg">
+                          <span className="text-slate-600">Technician Share (85%)</span>
+                          <span className="font-mono font-bold text-emerald-700">
+                            ৳{(stats?.technicianCommissions ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-1 px-1.5 rounded-lg">
+                          <span className="text-slate-600">Platform Comm. (15%)</span>
+                          <span className="font-mono font-bold text-brand-600">
+                            ৳{(stats?.platformCommissions ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <Link href="/admin/payments" className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-slate-50 transition">
+                          <span className="text-slate-600">Pending Payouts</span>
+                          <span className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 text-[11px]">
+                            ৳{(stats?.pendingPayoutLiabilities ?? 0).toLocaleString()}
+                          </span>
+                        </Link>
                       </div>
-                      <Link href="/admin/payments" className="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <span className="text-slate-600">Pending Payouts:</span>
-                        <span className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          ৳{(stats?.pendingPayoutLiabilities ?? 0).toLocaleString()}
-                        </span>
-                      </Link>
                     </div>
-                  </div>
+                  )}
                 </div>
 
-                {/* Recent Bookings */}
-                <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-                  <div className="flex items-center justify-between px-5 py-4 border-b border-slate-50">
-                    <h3 className="font-black text-slate-900 text-sm">Recent Bookings</h3>
-                    <button
-                      onClick={() => setActiveTab('bookings')}
-                      className="text-[11px] text-brand-600 font-bold hover:underline"
-                    >
-                      View All
-                    </button>
-                  </div>
-                  {(bookings.length > 0 ? bookings : stats?.recentBookings || []).slice(0, 5).map((b: any) => (
-                    <div
-                      key={b.id}
-                      className="flex items-center justify-between px-5 py-3.5 border-b border-slate-50 last:border-0 gap-3"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold text-slate-900 line-clamp-1">
-                          {b.service?.name || 'Service Booking'}
-                        </p>
-                        <p className="text-[10px] text-slate-400">
-                          {b.customer?.user?.name || b.customer?.name || 'Customer'} ·{' '}
-                          {b.address?.area || b.location?.area || 'Moulvibazar'} ·{' '}
-                          {b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-BD') : 'Recent'}
-                        </p>
+                {/* Recent Activity: Orders & Bookings Compact Feed */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {hasPermission(user, 'orders:read') && (
+                    <div className="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100">
+                        <h3 className="font-black text-slate-900 text-xs uppercase tracking-wide">Recent Orders &amp; POS</h3>
+                        <Link href="/admin/orders" className="text-[11px] text-brand-600 font-bold hover:underline">
+                          View All
+                        </Link>
                       </div>
-                      <span
-                        className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
-                          STATUS_COLORS[b.status] || 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {b.status?.replace(/_/g, ' ')}
-                      </span>
+                      {(orders.length > 0 ? orders : stats?.recentOrders || []).slice(0, 5).map((o: any) => (
+                        <div
+                          key={o.id}
+                          className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-50 last:border-0 gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-slate-900 truncate">
+                              {o.orderNumber} · ৳{(o.totalAmount || 0).toLocaleString()}
+                            </p>
+                            <p className="text-[10px] text-slate-500 truncate">
+                              {o.customer?.user?.name || 'Walk-in'} · {o.paymentMethod?.replace(/_/g, ' ')}
+                            </p>
+                          </div>
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                              STATUS_COLORS[o.status] || 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {o.status?.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                      ))}
+                      {orders.length === 0 && (!stats?.recentOrders || stats.recentOrders.length === 0) && (
+                        <div className="p-6 text-center text-xs text-slate-500">No recent orders.</div>
+                      )}
                     </div>
-                  ))}
-                  {bookings.length === 0 && (!stats?.recentBookings || stats.recentBookings.length === 0) && (
-                    <div className="p-8 text-center text-xs text-slate-500">No bookings yet.</div>
+                  )}
+
+                  {hasPermission(user, 'jobs:read') && (
+                    <div className="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100">
+                        <h3 className="font-black text-slate-900 text-xs uppercase tracking-wide">Recent Bookings</h3>
+                        <button
+                          onClick={() => setActiveTab('bookings')}
+                          className="text-[11px] text-brand-600 font-bold hover:underline"
+                        >
+                          View All
+                        </button>
+                      </div>
+                      {(bookings.length > 0 ? bookings : stats?.recentBookings || []).slice(0, 5).map((b: any) => (
+                        <div
+                          key={b.id}
+                          className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-50 last:border-0 gap-2"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-slate-900 line-clamp-1">
+                              {b.service?.name || 'Service Booking'}
+                            </p>
+                            <p className="text-[10px] text-slate-400 truncate">
+                              {b.customer?.user?.name || b.customer?.name || 'Customer'} ·{' '}
+                              {b.address?.area || b.location?.area || 'Moulvibazar'} ·{' '}
+                              {b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-BD') : 'Recent'}
+                            </p>
+                          </div>
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                              STATUS_COLORS[b.status] || 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {b.status?.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                      ))}
+                      {bookings.length === 0 && (!stats?.recentBookings || stats.recentBookings.length === 0) && (
+                        <div className="p-6 text-center text-xs text-slate-500">No bookings yet.</div>
+                      )}
+                    </div>
                   )}
                 </div>
               </>

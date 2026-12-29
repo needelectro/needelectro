@@ -1,6 +1,5 @@
-const CACHE_NAME = 'need-electro-v3';
+const CACHE_NAME = 'need-electro-v5';
 const STATIC_ASSETS = [
-  '/',
   '/offline',
   '/manifest.json',
   '/favicon.png',
@@ -53,7 +52,8 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Security Rule: NEVER cache private API, admin, or user account sessions
+  // Security Rule: NEVER cache private API, admin, or user account sessions.
+  // For admin/portal page navigations only, serve /offline if completely offline without ever caching private HTML.
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/admin') ||
@@ -61,6 +61,17 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/technician') ||
     event.request.method !== 'GET'
   ) {
+    if (event.request.mode === 'navigate' && event.request.method === 'GET') {
+      event.respondWith(
+        fetch(event.request).catch(async () => {
+          const offlinePage = await caches.match('/offline');
+          return offlinePage || new Response('Offline — reconnect to access ERP.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain' },
+          });
+        })
+      );
+    }
     return;
   }
 
@@ -87,7 +98,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static Assets (Images, Icons, Scripts, CSS): Stale-While-Revalidate
+  // Static Assets (Images, Icons, Scripts, CSS): Cache-First (no background revalidation requests)
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
@@ -99,19 +110,16 @@ self.addEventListener('fetch', (event) => {
   ) {
     event.respondWith(
       caches.match(event.request).then((cachedResponse) => {
-        const fetchPromise = fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const resClone = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, resClone);
-              });
-            }
-            return networkResponse;
-          })
-          .catch(() => cachedResponse);
-
-        return cachedResponse || fetchPromise;
+        if (cachedResponse) return cachedResponse;
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const resClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, resClone);
+            });
+          }
+          return networkResponse;
+        });
       })
     );
     return;

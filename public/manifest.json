@@ -47,6 +47,16 @@
       "name": "Check Warranty",
       "url": "/warranty",
       "description": "Verify device warranty and submit claims"
+    },
+    {
+      "name": "ERP POS Billing",
+      "url": "/admin/pos",
+      "description": "Ultra-fast mobile POS billing for authorized staff"
+    },
+    {
+      "name": "ERP Dashboard",
+      "url": "/admin/dashboard",
+      "description": "NEED ELECTRO ERP operations console"
     }
   ]
 }

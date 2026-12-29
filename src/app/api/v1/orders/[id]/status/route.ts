@@ -17,10 +17,10 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { status, trackingNumber } = await req.json();
+    const { status, trackingNumber, paymentStatus, paymentMethod, paymentTrxId } = await req.json();
 
-    if (!status) {
-      return NextResponse.json({ error: 'Status is required' }, { status: 400 });
+    if (!status && !paymentStatus) {
+      return NextResponse.json({ error: 'Status or paymentStatus is required' }, { status: 400 });
     }
 
     const order = await prisma.order.findUnique({
@@ -31,16 +31,28 @@ export async function PATCH(
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    // Only admin can change to processing/shipped/delivered; customer can only cancel if placed
+    // Only admin/staff can change to processing/shipped/delivered or update payment; customer can only cancel if placed
     if (session.role === 'CUSTOMER') {
-      if (status !== 'CANCELLED' || order.status !== 'PLACED') {
+      if (status !== 'CANCELLED' || order.status !== 'PLACED' || paymentStatus) {
         return NextResponse.json({ error: 'Customers can only cancel placed orders' }, { status: 403 });
       }
     }
 
-    const updateData: any = { status };
-    if (status === 'DELIVERED') {
-      updateData.paymentStatus = 'PAID';
+    const updateData: any = {};
+    if (status) {
+      updateData.status = status;
+      if (status === 'DELIVERED') {
+        updateData.paymentStatus = 'PAID';
+      }
+    }
+    if (paymentStatus && session.role !== 'CUSTOMER') {
+      updateData.paymentStatus = paymentStatus;
+    }
+    if (paymentMethod && session.role !== 'CUSTOMER') {
+      updateData.paymentMethod = paymentMethod;
+    }
+    if (paymentTrxId && session.role !== 'CUSTOMER') {
+      updateData.paymentTrxId = String(paymentTrxId).trim();
     }
     if (trackingNumber) {
       updateData.notes = order.notes ? `${order.notes} | Tracking: ${trackingNumber}` : `Tracking: ${trackingNumber}`;
@@ -55,10 +67,10 @@ export async function PATCH(
       data: {
         userId: session.id,
         userRole: session.role,
-        action: `ORDER_${status}`,
+        action: status ? `ORDER_${status}` : `ORDER_PAYMENT_${paymentStatus}`,
         entity: 'Order',
         entityId: id,
-        newData: JSON.stringify({ status, trackingNumber }),
+        newData: JSON.stringify({ status, paymentStatus, paymentMethod, paymentTrxId, trackingNumber }),
       },
     });
 

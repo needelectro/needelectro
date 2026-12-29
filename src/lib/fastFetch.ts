@@ -131,24 +131,11 @@ export function invalidateFastCache(urlPrefix?: string) {
 }
 
 /**
- * Prefetch URLs in the background during idle time
+ * Background prefetching is intentionally disabled to prevent unprompted
+ * Worker/API invocations on Cloudflare Workers Free tier.
  */
-export function prefetchFastData(urls: string[]) {
-  if (typeof window === 'undefined') return;
-
-  const run = () => {
-    urls.forEach((url) => {
-      if (!memoryCache.has(url)) {
-        fastFetch(url).catch(() => {});
-      }
-    });
-  };
-
-  if ('requestIdleCallback' in window) {
-    (window as any).requestIdleCallback(run);
-  } else {
-    setTimeout(run, 100);
-  }
+export function prefetchFastData(_urls: string[]) {
+  // No-op: data is fetched strictly on demand when the user opens a screen.
 }
 
 /**

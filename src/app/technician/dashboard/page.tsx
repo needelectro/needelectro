@@ -13,7 +13,7 @@ import {
   Check, Navigation
 } from 'lucide-react';
 
-import { fastFetch, invalidateFastCache, prefetchFastData } from '@/lib/fastFetch';
+import { fastFetch, invalidateFastCache } from '@/lib/fastFetch';
 
 const STATUS_COLORS: Record<string, string> = {
   AVAILABLE: 'bg-amber-100 text-amber-800',
@@ -154,13 +154,6 @@ export default function AdvancedTechnicianDashboard() {
       return;
     }
     loadData(false);
-
-    // Background prefetch for next likely technician screens
-    prefetchFastData([
-      '/api/v1/technicians/me',
-      '/api/v1/bookings?role=technician',
-      '/api/v1/bookings?status=AVAILABLE',
-    ]);
   }, [user]);
 
   const loadData = async (showSpinner = false) => {
